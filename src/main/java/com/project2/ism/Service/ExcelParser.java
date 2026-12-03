@@ -326,7 +326,8 @@ public class ExcelParser {
     private static String get(Row r, Map<String, Integer> idx, String key, DataFormatter fmt) {
         Integer c = idx.get(key);
         if (c == null) return "";
-        return fmt.formatCellValue(r.getCell(c)).trim();
+        // An Excel text cell can carry a leading apostrophe ('7405252094); the CSV upload already drops it.
+        return com.project2.ism.util.IdText.strip(fmt.formatCellValue(r.getCell(c)));
     }
 
     private static BigDecimal parseBig(String s) {
@@ -373,7 +374,7 @@ public class ExcelParser {
         if (cell == null) return "";
 
         return switch (cell.getCellType()) {
-            case STRING -> cell.getStringCellValue().trim();
+            case STRING -> com.project2.ism.util.IdText.strip(cell.getStringCellValue());
             case NUMERIC ->
                 // Convert large numbers to plain string to avoid scientific notation
                     new BigDecimal(cell.getNumericCellValue()).toPlainString();

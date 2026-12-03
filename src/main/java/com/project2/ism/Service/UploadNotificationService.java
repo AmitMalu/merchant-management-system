@@ -1,5 +1,6 @@
 package com.project2.ism.Service;
 
+import com.project2.ism.util.IdText;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.project2.ism.DTO.MosambeeNotificationDTO;
 import com.project2.ism.Model.VendorTransactions;
@@ -65,7 +66,11 @@ public class UploadNotificationService {
                 }
 
                 // Re-upload protection: never notify the same transaction twice.
-                if (notificationLogRepo.existsSentByTxnId(tx.getTransactionReferenceId())) {
+                // An older row may have been saved, and notified, with the Excel apostrophe ('7405252094).
+                String cleanTxnId = IdText.strip(tx.getTransactionReferenceId());
+                if (notificationLogRepo.existsSentByTxnId(tx.getTransactionReferenceId())
+                        || notificationLogRepo.existsSentByTxnId(cleanTxnId)
+                        || notificationLogRepo.existsSentByTxnId("'" + cleanTxnId)) {
                     skippedAlreadySent++;
                     continue;
                 }
@@ -89,12 +94,12 @@ public class UploadNotificationService {
 
         MosambeeNotificationDTO dto = new MosambeeNotificationDTO();
 
-        dto.setTransactionID(tx.getTransactionReferenceId());
+        dto.setTransactionID(IdText.strip(tx.getTransactionReferenceId()));
         dto.setName(tx.getUsername());
         dto.setCardHolderName(tx.getConsumer());
-        dto.setMerchantId(tx.getMid());
+        dto.setMerchantId(IdText.strip(tx.getMid()));
         dto.setBusinessName(tx.getMerchant());
-        dto.setTransactionTerminalId(tx.getTid());
+        dto.setTransactionTerminalId(IdText.strip(tx.getTid()));
 
         if (tx.getDate() != null) {
             dto.setTransactionDate(tx.getDate().format(DATE_FMT));

@@ -110,7 +110,8 @@ public class InwardTransactionService {
     /** A blank value means "not entered": trim it, and store nothing (null) instead of an empty text. */
     private static String clean(String value) {
         if (value == null) return null;
-        String trimmed = value.trim();
+        // Also drops the apostrophe an Excel sheet puts in front of a text cell ('KFI738).
+        String trimmed = com.project2.ism.util.IdText.strip(value);
         return trimmed.isEmpty() ? null : trimmed;
     }
 
