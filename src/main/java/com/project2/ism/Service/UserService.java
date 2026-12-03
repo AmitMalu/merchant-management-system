@@ -50,6 +50,20 @@ public class UserService {
         this.passwordEncoder = new BCryptPasswordEncoder();
     }
 
+    // Optional: the "password changed" SMS. A setter keeps the constructor (and existing tests) as they were.
+    private PasswordSmsService passwordSms;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setPasswordSms(PasswordSmsService passwordSms) {
+        this.passwordSms = passwordSms;
+    }
+
+    private void smsPasswordChanged(User user) {
+        if (passwordSms != null && user != null) {
+            passwordSms.notifyPasswordChanged(user.getEmail());
+        }
+    }
+
     // Add new enum for login status
     public enum LoginStatus {
         SUCCESS,
@@ -373,6 +387,7 @@ public class UserService {
             userRepository.save(user);
 
             log.info("Password reset successful for user: {}", user.getEmail());
+            smsPasswordChanged(user);
 
             return ResetStatus.SUCCESS;
 
@@ -423,6 +438,7 @@ public class UserService {
             user.setFirstLogin(false);
 
             userRepository.save(user);
+            smsPasswordChanged(user);
             return ChangePasswordStatus.SUCCESS;
         }
 
@@ -442,6 +458,7 @@ public class UserService {
             user.setPasswordExpiryDate(LocalDateTime.now().plusDays(passwordExpiryDays));
 
             userRepository.save(user);
+            smsPasswordChanged(user);
             return ChangePasswordStatus.SUCCESS;
         }
 
@@ -472,6 +489,7 @@ public class UserService {
             user.setPasswordExpiryDate(LocalDateTime.now().plusDays(passwordExpiryDays));
 
             userRepository.save(user);
+            smsPasswordChanged(user);
             return ChangePasswordStatus.SUCCESS;
         }
 
@@ -528,6 +546,7 @@ public class UserService {
 
         log.info("Admin password reset successful. entityType={}, entityId={}, userId={}",
                 entityType, entityId, user.getId());
+        smsPasswordChanged(user);
 
         return AdminResetPasswordStatus.SUCCESS;
     }
