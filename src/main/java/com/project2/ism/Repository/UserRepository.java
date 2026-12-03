@@ -18,6 +18,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     List<User> findByEmailIn(List<String> emails);
 
+    // Password-expiry SMS: everyone whose password expires between these two moments.
+    List<User> findByPasswordExpiryDateBetween(java.time.LocalDateTime from, java.time.LocalDateTime to);
+
     // NEW: Find users by role
     List<User> findByRole(String role);
 

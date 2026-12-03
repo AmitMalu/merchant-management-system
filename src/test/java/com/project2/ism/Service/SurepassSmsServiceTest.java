@@ -316,14 +316,15 @@ class SurepassSmsServiceTest {
     }
 
     @Test
-    void seedingCreatesTheThreeRowsOn_andKeepsAnAdminsChoiceWhenRunAgain() {
+    void seedingCreatesTheFiveRowsOn_andKeepsAnAdminsChoiceWhenRunAgain() {
         SurepassSmsService s = service(true);
         when(templates.findByTemplateKey(anyString())).thenReturn(Optional.empty());
         s.seedTemplates();
         ArgumentCaptor<SmsTemplate> rows = ArgumentCaptor.forClass(SmsTemplate.class);
-        verify(templates, times(3)).save(rows.capture());
+        verify(templates, times(5)).save(rows.capture());
         assertEquals(List.of(SurepassSmsService.BILL_AVENUE_PAYMENT, SurepassSmsService.SUIVREPAY_PAYMENT,
-                        SurepassSmsService.BILL_AVENUE_COMPLAINT),
+                        SurepassSmsService.BILL_AVENUE_COMPLAINT, SurepassSmsService.PASSWORD_CHANGED,
+                        SurepassSmsService.PASSWORD_EXPIRY),
                 rows.getAllValues().stream().map(SmsTemplate::getTemplateKey).toList());
         assertTrue(rows.getAllValues().stream().allMatch(SmsTemplate::isEnabled));
         assertTrue(rows.getAllValues().stream().allMatch(r -> r.getTemplateId() == null));
@@ -337,6 +338,63 @@ class SurepassSmsServiceTest {
         s.seedTemplates();
         verify(templates, never()).save(any());
         assertFalse(off.isEnabled());
+    }
+
+    private void readyKey(String key, String templateId) {
+        SmsTemplate t = new SmsTemplate();
+        t.setTemplateKey(key);
+        t.setSenderId("SMCRSO");
+        t.setTemplateId(templateId);
+        t.setEnabled(true);
+        when(templates.findByTemplateKey(key)).thenReturn(Optional.of(t));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void passwordChangedSms_sendsTheDateAndTimeInLetters_asOneVariable() {
+        readyKey(SurepassSmsService.PASSWORD_CHANGED, "1777000000000000010");
+
+        assertTrue(service(true).sendPasswordChanged("9822011111", LocalDateTime.of(2026, 11, 26, 15, 30), "PWD-CHANGE:7"));
+
+        ArgumentCaptor<HttpEntity> entity = ArgumentCaptor.forClass(HttpEntity.class);
+        verify(http).exchange(anyString(), eq(HttpMethod.POST), entity.capture(), eq(JsonNode.class));
+        Map<String, Object> body = (Map<String, Object>) entity.getValue().getBody();
+        assertEquals("1777000000000000010", body.get("template_id"));
+        assertEquals(Map.of("var1", "26-Nov-2026 15:30"), body.get("variables"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void passwordExpirySms_sendsTheWordsForTheDaysLeft_andTheDate() {
+        readyKey(SurepassSmsService.PASSWORD_EXPIRY, "1777000000000000011");
+        java.time.LocalDate expiry = java.time.LocalDate.of(2026, 12, 10);
+
+        assertTrue(service(true).sendPasswordExpiry("9822011111", 4, expiry, "PWD-EXPIRY:7:2026-12-06"));
+
+        ArgumentCaptor<HttpEntity> entity = ArgumentCaptor.forClass(HttpEntity.class);
+        verify(http).exchange(anyString(), eq(HttpMethod.POST), entity.capture(), eq(JsonNode.class));
+        Map<String, Object> body = (Map<String, Object>) entity.getValue().getBody();
+        assertEquals(Map.of("var1", "in 4 days", "var2", "10-Dec-2026"), body.get("variables"));
+    }
+
+    @Test
+    void expiryWords_forEachOfTheLastFiveDays() {
+        assertEquals("in 4 days", SurepassSmsService.expiryWords(4));
+        assertEquals("in 3 days", SurepassSmsService.expiryWords(3));
+        assertEquals("in 2 days", SurepassSmsService.expiryWords(2));
+        assertEquals("tomorrow", SurepassSmsService.expiryWords(1));
+        assertEquals("today", SurepassSmsService.expiryWords(0));
+    }
+
+    @Test
+    void passwordExpirySms_isSentOnlyOncePerReference() {
+        readyKey(SurepassSmsService.PASSWORD_EXPIRY, "1777000000000000011");
+        when(logs.existsByTemplateKeyAndRefIdAndStatus(SurepassSmsService.PASSWORD_EXPIRY, "PWD-EXPIRY:7:2026-12-06", SmsLog.SENT))
+                .thenReturn(true);
+
+        assertFalse(service(true).sendPasswordExpiry("9822011111", 4, java.time.LocalDate.of(2026, 12, 10),
+                "PWD-EXPIRY:7:2026-12-06"));
+        verifyNoInteractions(http);
     }
 
     @Test

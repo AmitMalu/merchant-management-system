@@ -22,10 +22,12 @@ import org.springframework.web.client.RestTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -50,8 +52,16 @@ public class SurepassSmsService {
     public static final String BILL_AVENUE_PAYMENT = "BILL_AVENUE_PAYMENT";
     public static final String SUIVREPAY_PAYMENT = "SUIVREPAY_PAYMENT";
     public static final String BILL_AVENUE_COMPLAINT = "BILL_AVENUE_COMPLAINT";
+    public static final String PASSWORD_CHANGED = "PASSWORD_CHANGED";
+    public static final String PASSWORD_EXPIRY = "PASSWORD_EXPIRY";
 
     static final String DEFAULT_SENDER_ID = "SMCRSO";
+    static final String PASSWORD_CHANGED_TEXT =
+            "Your UtsabPay password was changed successfully on {#var#}. If this was not you, contact support "
+                    + "immediately. Login: https://portal.utsabpay.com - SMARTCREDIT";
+    static final String PASSWORD_EXPIRY_TEXT =
+            "Your UtsabPay password will expire {#var#}, on {#var#}. Change it now to avoid login problems: "
+                    + "https://portal.utsabpay.com - SMARTCREDIT";
     static final String COMPLAINT_REGISTERED_TEXT =
             "Your complaint has been registered successfully for B-connect Txn ID {#var#}. "
                     + "Your Complaint ID is {#var#}. Track the status of your complaint using your Complaint ID. - SMARTCREDIT";
@@ -63,6 +73,9 @@ public class SurepassSmsService {
     private static final int MAX_VARIABLE_LENGTH = 30;
     private static final Pattern INDIAN_MOBILE = Pattern.compile("^[6-9]\\d{9}$");
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
+    // Month in letters ("26-Nov-2026"): the DLT variable is Alphanumeric, which rejects all-digit values.
+    private static final DateTimeFormatter PASSWORD_WHEN = DateTimeFormatter.ofPattern("dd-MMM-yyyy HH:mm", Locale.ENGLISH);
+    private static final DateTimeFormatter PASSWORD_DAY = DateTimeFormatter.ofPattern("dd-MMM-yyyy", Locale.ENGLISH);
 
     private final SmsTemplateRepository templates;
     private final SmsLogRepository logs;
@@ -109,6 +122,8 @@ public class SurepassSmsService {
         seed(BILL_AVENUE_PAYMENT, "Bill Avenue - payment success", BILL_PAYMENT_SUCCESS_TEXT);
         seed(SUIVREPAY_PAYMENT, "SuivrePay credit card - payment success", BILL_PAYMENT_SUCCESS_TEXT);
         seed(BILL_AVENUE_COMPLAINT, "Bill Avenue - complaint registered", COMPLAINT_REGISTERED_TEXT);
+        seed(PASSWORD_CHANGED, "Password changed", PASSWORD_CHANGED_TEXT);
+        seed(PASSWORD_EXPIRY, "Password expiry reminder (last 5 days)", PASSWORD_EXPIRY_TEXT);
     }
 
     private void seed(String key, String label, String text) {
@@ -182,6 +197,30 @@ public class SurepassSmsService {
     /** "Your complaint has been registered successfully for B-connect Txn ID {txn}. Your Complaint ID is {id}. ..." */
     public boolean sendComplaintRegistered(String mobile, String txnId, String complaintId, String refId) {
         return send(BILL_AVENUE_COMPLAINT, mobile, List.of(value(txnId), value(complaintId)), refId);
+    }
+
+    /** "Your UtsabPay password was changed successfully on {date time}. If this was not you, contact support immediately. ..." */
+    public boolean sendPasswordChanged(String mobile, LocalDateTime when, String refId) {
+        return send(PASSWORD_CHANGED, mobile,
+                List.of((when != null ? when : LocalDateTime.now()).format(PASSWORD_WHEN)), refId);
+    }
+
+    /**
+     * "Your UtsabPay password will expire {in 4 days | in 3 days | in 2 days | tomorrow | today}, on {date}. ..."
+     * daysLeft is counted in calendar days (0 on the expiry date itself).
+     */
+    public boolean sendPasswordExpiry(String mobile, long daysLeft, LocalDate expiryDate, String refId) {
+        return send(PASSWORD_EXPIRY, mobile, List.of(expiryWords(daysLeft), expiryDate.format(PASSWORD_DAY)), refId);
+    }
+
+    static String expiryWords(long daysLeft) {
+        if (daysLeft <= 0) {
+            return "today";
+        }
+        if (daysLeft == 1) {
+            return "tomorrow";
+        }
+        return "in " + daysLeft + " days";
     }
 
     /** Sends one template SMS. Returns true only when Surepass accepted it. Never throws. */
