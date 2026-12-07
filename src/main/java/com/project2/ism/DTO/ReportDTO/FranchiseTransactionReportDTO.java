@@ -41,6 +41,9 @@ public class FranchiseTransactionReportDTO {
     private String state;
     private String service;
     private String remarks;
+    // Franchise wallet balance around this ledger entry (null for old rows written before balances were recorded)
+    private BigDecimal balBeforeTran;
+    private BigDecimal balAfterTran;
 
     /**
      * Enhanced constructor with explicit transaction type handling
@@ -336,6 +339,22 @@ public class FranchiseTransactionReportDTO {
 
     public void setRemarks(String remarks) {
         this.remarks = remarks;
+    }
+
+    public BigDecimal getBalBeforeTran() {
+        return balBeforeTran;
+    }
+
+    public void setBalBeforeTran(BigDecimal balBeforeTran) {
+        this.balBeforeTran = balBeforeTran;
+    }
+
+    public BigDecimal getBalAfterTran() {
+        return balAfterTran;
+    }
+
+    public void setBalAfterTran(BigDecimal balAfterTran) {
+        this.balAfterTran = balAfterTran;
     }
 }
 

@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -21,31 +22,31 @@ public class CsvParser {
     public List<VendorTransactions> parse(InputStream in) {
         List<VendorTransactions> list = new ArrayList<>();
 
-        try (BufferedReader br = new BufferedReader(new InputStreamReader(in))) {
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
 
             String headerLine = br.readLine();
             if (headerLine == null) {
                 throw new IllegalArgumentException("CSV file is empty");
             }
 
-            // split headers
-            String[] headers = headerLine.split(",", -1);
+            // split headers (a vendor file can wrap every value in "quotes"; a UTF-8 byte order mark can sit before the first name)
+            String[] headers = splitLine(headerLine);
 
             // map header -> column index
             Map<String, Integer> colIndex = new HashMap<>();
             for (int i = 0; i < headers.length; i++) {
-                colIndex.put(headers[i].trim(), i);
+                colIndex.put(headerName(headers[i]), i);
             }
 
             String line;
             int rowNum = 1;
 
-            while ((line = br.readLine()) != null) {
+            while ((line = readRecord(br)) != null) {
                 rowNum++;
 
                 if (line.trim().isEmpty()) continue;
 
-                String[] cols = line.split(",", -1);
+                String[] cols = splitLine(line);
 
                 try {
                     VendorTransactions t = mapRow(cols, colIndex);
@@ -61,6 +62,76 @@ public class CsvParser {
         }
 
         return list;
+    }
+
+    /** The next record. A quoted value can contain a line break, so keep reading until the quotes are closed. */
+    private static String readRecord(BufferedReader br) throws IOException {
+        String line = br.readLine();
+        if (line == null) return null;
+        StringBuilder record = new StringBuilder(line);
+        while (quoteCount(record) % 2 != 0) {
+            String next = br.readLine();
+            if (next == null) break;
+            record.append('\n').append(next);
+        }
+        return record.toString();
+    }
+
+    private static int quoteCount(CharSequence s) {
+        int n = 0;
+        for (int i = 0; i < s.length(); i++) {
+            if (s.charAt(i) == '"') n++;
+        }
+        return n;
+    }
+
+    /**
+     * Splits one CSV record on commas. A value that starts with a double quote runs to the closing quote, so it can
+     * hold commas, and "" inside it is one quote. A quote in the middle of an unquoted value is kept as it is.
+     * A file without any quotes splits exactly as before.
+     */
+    static String[] splitLine(String line) {
+        List<String> out = new ArrayList<>();
+        int i = 0;
+        int n = line.length();
+        while (true) {
+            StringBuilder field = new StringBuilder();
+            if (i < n && line.charAt(i) == '"') {
+                i++;
+                while (i < n) {
+                    char c = line.charAt(i);
+                    if (c == '"') {
+                        if (i + 1 < n && line.charAt(i + 1) == '"') {
+                            field.append('"');
+                            i += 2;
+                            continue;
+                        }
+                        i++;
+                        break;
+                    }
+                    field.append(c);
+                    i++;
+                }
+                // anything between the closing quote and the next comma stays with the value
+                while (i < n && line.charAt(i) != ',') {
+                    field.append(line.charAt(i));
+                    i++;
+                }
+            } else {
+                while (i < n && line.charAt(i) != ',') {
+                    field.append(line.charAt(i));
+                    i++;
+                }
+            }
+            out.add(field.toString());
+            if (i >= n) break;
+            i++; // the comma
+        }
+        return out.toArray(new String[0]);
+    }
+
+    private static String headerName(String raw) {
+        return raw.replace("﻿", "").trim();
     }
 
     private VendorTransactions mapRow(String[] cols, Map<String, Integer> colIndex) {
