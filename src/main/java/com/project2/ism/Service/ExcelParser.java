@@ -9,6 +9,7 @@ import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
 import java.util.*;
 
 @Service
@@ -51,8 +52,27 @@ public class ExcelParser {
 
             DateTimeFormatter.ofPattern("MM/dd/yy"),
             DateTimeFormatter.ofPattern("M/d/yy"),
-            DateTimeFormatter.ofPattern("M/dd/yy")
+            DateTimeFormatter.ofPattern("M/dd/yy"),
+
+            // --------------------
+            // 12-hour clock with AM/PM (Paytm "All transactions report" and the same sheet re-saved in Excel).
+            // Added at the END so every date that parsed before still parses the same way.
+            // --------------------
+            twelveHour("dd/MM/yyyy h:mm:ss a"),   // 04/12/2026 09:41:32 PM  (report as downloaded)
+            twelveHour("dd/MM/yyyy h:mm a"),
+            twelveHour("dd-MM-yyyy h:mm:ss a"),
+            twelveHour("dd-MM-yyyy h:mm a"),
+            twelveHour("dd-MM-yyyy  h.mm.a"),     // 04-12-2026  9.41.PM     (Excel's display of the same value)
+            twelveHour("dd-MM-yyyy h.mm.a")
     };
+
+    /** AM/PM pattern; English day-periods and not case sensitive, whatever the server's language is. */
+    private static DateTimeFormatter twelveHour(String pattern) {
+        return new DateTimeFormatterBuilder()
+                .parseCaseInsensitive()
+                .appendPattern(pattern)
+                .toFormatter(Locale.ENGLISH);
+    }
 
     public List<VendorTransactions> parse(InputStream in) {
         List<VendorTransactions> list = new ArrayList<>();

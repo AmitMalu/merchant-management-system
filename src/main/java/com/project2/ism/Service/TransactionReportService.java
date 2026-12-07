@@ -465,6 +465,9 @@ public class TransactionReportService {
                 ftd.getService()
         );
         dto.setRemarks(ftd.getRemarks());
+        // franchise wallet balance before and after this entry, straight from the franchise ledger row
+        dto.setBalBeforeTran(ftd.getBalBeforeTran());
+        dto.setBalAfterTran(ftd.getBalAfterTran());
         String userRole = getUserRoleFromSecurityContext();
         return applyFranchiseRoleBasedFiltering(dto,userRole);
     }
@@ -915,7 +918,9 @@ public class TransactionReportService {
         headerRow.createCell(colNum++).setCellValue("Action");
         headerRow.createCell(colNum++).setCellValue("Transaction Date");
         headerRow.createCell(colNum++).setCellValue("Settlement Date");
+        headerRow.createCell(colNum++).setCellValue("Balance Before");
         headerRow.createCell(colNum++).setCellValue("Amount");
+        headerRow.createCell(colNum++).setCellValue("Balance After");
         headerRow.createCell(colNum++).setCellValue("Auth Code");
         headerRow.createCell(colNum++).setCellValue("TID");
         headerRow.createCell(colNum++).setCellValue("Merchant Net Amount");
@@ -1039,7 +1044,10 @@ public class TransactionReportService {
         setCellValue(row, colNum++, dto.getActionOnBalance());
         setCellValue(row, colNum++, dto.getTxnDate());
         setCellValue(row, colNum++, dto.getSettleDate());
+        // same order as createFranchiseExcelHeader: Balance Before, Amount, Balance After
+        setCellValue(row, colNum++, dto.getBalBeforeTran());
         setCellValue(row, colNum++, dto.getTxnAmount());
+        setCellValue(row, colNum++, dto.getBalAfterTran());
 
         // Vendor details (empty for PAYOUT)
         setCellValue(row, colNum++, dto.getAuthCode());
@@ -1112,7 +1120,7 @@ public class TransactionReportService {
      * UPDATED: Overload for franchise with correct count including Service column
      */
     private void autoSizeColumns(Sheet sheet, Boolean includeTaxes, String userRole) {
-        int baseColumns = 18; // Base columns for franchise (added 1 for Service)
+        int baseColumns = 20; // Base columns for franchise (Service + Balance Before + Balance After)
         int extraColumns = 0;
 
         if (includeTaxes && isAdminRole(userRole)) {
