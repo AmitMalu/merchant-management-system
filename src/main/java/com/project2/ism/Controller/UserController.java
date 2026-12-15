@@ -5,6 +5,7 @@ import com.project2.ism.DTO.AdminDTO.PermissionDTO;
 import com.project2.ism.Exception.ResourceNotFoundException;
 import com.project2.ism.Model.Users.User;
 import com.project2.ism.Service.AdminServices.AdminService;
+import com.project2.ism.Service.Employee.ShiftPolicyService;
 import com.project2.ism.Service.JwtService;
 import com.project2.ism.Service.MerchantService;
 import com.project2.ism.Service.UserService;
@@ -37,6 +38,8 @@ public class UserController {
     private UserService userService;
     @Autowired
     private AdminService adminService;
+    @Autowired
+    private ShiftPolicyService shiftPolicyService;
 
     @PostMapping("/login")
     public ResponseEntity<?> loginUser(@RequestBody User user) {
@@ -46,7 +49,20 @@ public class UserController {
         return switch (loginResult.getStatus()) {
             case SUCCESS -> {
                 User loggedInUser = loginResult.getUser();
-                String token = jwtService.generateToken(loggedInUser.getEmail(), loggedInUser.getRole());
+
+                // Employees can only sign in during their shift (and only while their account is active).
+                Optional<ShiftPolicyService.Access> shiftAccess = shiftPolicyService.checkUser(loggedInUser);
+                if (shiftAccess.isPresent() && !shiftAccess.get().allowed()) {
+                    log.warn("Login refused for employee {}: {}", loggedInUser.getEmail(), shiftAccess.get().message());
+                    Map<String, Object> denied = new HashMap<>();
+                    denied.put("error", "Login not allowed");
+                    denied.put("message", shiftAccess.get().message());
+                    yield ResponseEntity.status(HttpStatus.FORBIDDEN).body(denied);
+                }
+
+                // The normal token lifetime, or less when an employee's shift ends sooner.
+                String token = jwtService.generateToken(loggedInUser.getEmail(), loggedInUser.getRole(),
+                        shiftPolicyService.capTokenExpiry(loggedInUser, jwtService.defaultExpiryMillis()));
 
                 Map<String, Object> response = new HashMap<>();
                 response.put("email", loggedInUser.getEmail());

@@ -93,6 +93,13 @@ public class SecurityConfig {
                         .requestMatchers("/monitoring/**")
                         .hasAnyRole("ADMIN", "SUPER_ADMIN")
 
+                        // Employee Management: SuperAdmin, or an Admin with the "Employee Management" permission
+                        // (the permission itself is checked in EmployeeCallerResolver).
+                        .requestMatchers("/admin/employees", "/admin/employees/**",
+                                "/admin/departments", "/admin/departments/**",
+                                "/admin/shifts", "/admin/shifts/**")
+                        .hasAnyRole("ADMIN", "SUPER_ADMIN")
+
                         .requestMatchers("/franchise-wallet/**")
                         .hasRole("FRANCHISE")
 
