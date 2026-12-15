@@ -286,6 +286,7 @@ public class PermissionService {
     private static final Object[][] DEFAULT_MODULES = {
             {"Dashboard", "Dashboard and administration tools", new String[][]{
                     {"Admin Management", "Create admins and give them permissions"},
+                    {"Employee Management", "Create employees and manage their departments, shifts and access"},
                     {"Logs", "View the system logs"},
                     {"Taxes Manage", "Manage taxes"},
                     {"Edit History", "View the edit history"},

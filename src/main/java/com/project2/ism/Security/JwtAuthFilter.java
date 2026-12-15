@@ -2,6 +2,7 @@ package com.project2.ism.Security;
 
 import com.project2.ism.Model.Users.User;
 import com.project2.ism.Repository.UserRepository;
+import com.project2.ism.Service.Employee.EmployeeSessionGuard;
 import com.project2.ism.Service.JwtService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
@@ -41,11 +42,14 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final ObjectMapper objectMapper;
     private final UserRepository userRepository;
+    private final EmployeeSessionGuard employeeSessionGuard;
 
-    public JwtAuthFilter(JwtService jwtService, ObjectMapper objectMapper, UserRepository userRepository) {
+    public JwtAuthFilter(JwtService jwtService, ObjectMapper objectMapper, UserRepository userRepository,
+                         EmployeeSessionGuard employeeSessionGuard) {
         this.jwtService = jwtService;
         this.objectMapper = objectMapper;
         this.userRepository = userRepository;
+        this.employeeSessionGuard = employeeSessionGuard;
     }
 
     private static final Set<String> ALLOWED_IPS = Set.of(
@@ -123,6 +127,14 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     logger.warn("JWT validation failed for user [{}] | request [{} {}]",
                             email, method, uri);
                     filterChain.doFilter(request, response);
+                    return;
+                }
+
+                // An employee whose shift has ended, or who was deactivated, is signed out within a minute.
+                String employeeDenial = employeeSessionGuard.denialReason(user);
+                if (employeeDenial != null) {
+                    logger.warn("Employee session refused for {} | request [{} {}]: {}", email, method, uri, employeeDenial);
+                    handleJwtException(response, request, employeeDenial, HttpServletResponse.SC_UNAUTHORIZED);
                     return;
                 }
 

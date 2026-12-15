@@ -38,6 +38,22 @@ public class JwtService {
                 .compact();
     }
 
+    /** Same token, but expiring at the given moment (epoch millis), for example the end of an employee's shift. */
+    public String generateToken(String email, String role, long expiresAtMillis) {
+        return Jwts.builder()
+                .setSubject(email)
+                .claim("role", role)
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(expiresAtMillis))
+                .signWith(getSigningKey(), SignatureAlgorithm.HS256)
+                .compact();
+    }
+
+    /** The normal expiry (now + jwt.expiration) as epoch millis. */
+    public long defaultExpiryMillis() {
+        return System.currentTimeMillis() + EXPIRATION;
+    }
+
     public String generateTokenWithPermissions(String email, String role, Set<String> permissions) {
         return Jwts.builder()
                 .setSubject(email)
