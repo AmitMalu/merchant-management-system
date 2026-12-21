@@ -986,6 +986,8 @@ public class CreditCardBillService {
                 .orElseThrow(() -> new IllegalArgumentException("Wallet not found."));
         BigDecimal available = nvl(wallet.getAvailableBalance());
         requireEnough(available, total);
+        // Money held for open chargeback cases cannot be spent.
+        com.project2.ism.util.DisputeHold.requireWithdrawable(wallet, total);
         BigDecimal newBalance = available.subtract(total);
         wallet.setAvailableBalance(newBalance);
         wallet.setLastUpdatedAmount(total.negate());

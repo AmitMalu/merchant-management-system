@@ -4,7 +4,7 @@ import org.springframework.http.HttpStatus;
 
 import java.util.List;
 
-/** An error of the Employee Management APIs that carries its own HTTP status (and optionally field messages). */
+/** An error of the Team Roles APIs that carries its own HTTP status (and optionally field messages). */
 public class EmployeeApiException extends RuntimeException {
 
     private final HttpStatus status;

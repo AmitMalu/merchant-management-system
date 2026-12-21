@@ -37,6 +37,17 @@ public interface VendorTransactionsRepository extends JpaRepository<VendorTransa
 
     Optional<VendorTransactions> findByTransactionReferenceId(String vendorTxPrimaryKey);
 
+    /**
+     * Chargeback search: the bank's notice quotes one of these identifiers, so the match is exact (index friendly)
+     * instead of a LIKE over a very large table. Newest first.
+     */
+    @Query("""
+        SELECT v FROM VendorTransactions v
+        WHERE v.transactionReferenceId = :q OR v.rrn = :q OR v.authCode = :q OR v.receiptNo = :q OR v.invoiceNumber = :q
+        ORDER BY v.date DESC
+    """)
+    List<VendorTransactions> searchForChargeback(@Param("q") String q, org.springframework.data.domain.Pageable page);
+
     // Read-only feed for the CARD_VELOCITY monitoring rule — every POS/card
     // transaction in the window, regardless of settlement status, since a
     // card-testing pattern needs to be caught before settlement even runs.

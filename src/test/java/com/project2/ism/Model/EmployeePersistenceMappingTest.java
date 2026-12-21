@@ -21,7 +21,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Checks, without a database, that the new Employee Management entities map, that every query written for them
+ * Checks, without a database, that the new Team Roles entities map, that every query written for them
  * is valid, and writes the table definitions Hibernate would create to target/employee_schema.sql.
  */
 class EmployeePersistenceMappingTest {

@@ -93,12 +93,20 @@ public class SecurityConfig {
                         .requestMatchers("/monitoring/**")
                         .hasAnyRole("ADMIN", "SUPER_ADMIN")
 
-                        // Employee Management: SuperAdmin, or an Admin with the "Employee Management" permission
+                        // Team Roles: SuperAdmin, or an Admin with the "Team Roles" permission
                         // (the permission itself is checked in EmployeeCallerResolver).
                         .requestMatchers("/admin/employees", "/admin/employees/**",
                                 "/admin/departments", "/admin/departments/**",
                                 "/admin/shifts", "/admin/shifts/**")
                         .hasAnyRole("ADMIN", "SUPER_ADMIN")
+
+                        // Chargebacks: the admin side needs ADMIN or SUPER_ADMIN here, and the "Chargeback Management" /
+                        // "Chargeback Resolve" permission is checked again in ChargebackCallerResolver. The merchant side
+                        // is only for a logged-in merchant; the merchant id always comes from the login, never the request.
+                        .requestMatchers("/admin/chargebacks", "/admin/chargebacks/**")
+                        .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                        .requestMatchers("/chargebacks/my", "/chargebacks/my/**")
+                        .hasRole("MERCHANT")
 
                         .requestMatchers("/franchise-wallet/**")
                         .hasRole("FRANCHISE")

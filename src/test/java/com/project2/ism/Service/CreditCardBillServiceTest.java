@@ -355,6 +355,29 @@ class CreditCardBillServiceTest {
     }
 
     @Test
+    void moneyHeldForAChargeback_cannotBeSpentOnABill_andNothingChanges() {
+        wallet.setDisputeHoldAmount(new BigDecimal("9500.00"));   // 10000 - 1000 bill - 5 charge would leave 8995 < 9500
+
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> service.payBill(WHO, new PayBillRequest(REQ, null)));
+
+        assertTrue(e.getMessage().contains("held for chargeback"), e.getMessage());
+        assertEquals(Status.FETCHED, bill.getStatus());
+        assertEquals(new BigDecimal("10000.00"), wallet.getAvailableBalance());
+        verify(client, never()).post(eq("/pay"), any(), any());
+    }
+
+    @Test
+    void aSmallerHold_doesNotStopABillPayment() throws Exception {
+        wallet.setDisputeHoldAmount(new BigDecimal("5000.00"));
+        when(client.post(eq("/pay"), any(), any())).thenReturn(resp(200, PAY_OK));
+
+        service.payBill(WHO, new PayBillRequest(REQ, null));
+
+        assertEquals(0, new BigDecimal("8995.00").compareTo(wallet.getAvailableBalance()));
+    }
+
+    @Test
     void fetchBill_storesOnlyLast4_andReturnsAmountAndCharges() throws Exception {
         when(client.post(eq("/fetch"), any(), any())).thenReturn(resp(200, """
                 {"status":"success","response_code":"000","data":{"request_id":"SPNEW1",

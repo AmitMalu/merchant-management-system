@@ -286,7 +286,7 @@ public class PermissionService {
     private static final Object[][] DEFAULT_MODULES = {
             {"Dashboard", "Dashboard and administration tools", new String[][]{
                     {"Admin Management", "Create admins and give them permissions"},
-                    {"Employee Management", "Create employees and manage their departments, shifts and access"},
+                    {"Team Roles", "Create employees and manage their departments, shifts and access"},
                     {"Logs", "View the system logs"},
                     {"Taxes Manage", "Manage taxes"},
                     {"Edit History", "View the edit history"},
@@ -322,6 +322,9 @@ public class PermissionService {
                     {"Notification URL", "Manage merchant / franchise notification URLs"},
                     {"SMS Settings", "Switch each customer SMS (bill payment, complaint, ...) on or off"}}},
             {"Transaction Monitoring", "Transaction monitoring dashboard and rules", new String[][]{}},
+            {"Chargebacks", "Chargeback cases raised by banks against merchants", new String[][]{
+                    {"Chargeback Management", "Open and handle chargeback cases, ask merchants for details, write to the bank"},
+                    {"Chargeback Resolve", "Settle or reject a chargeback case (moves money) and cancel a case"}}},
             {"Support Tickets", "View and resolve support tickets raised by merchants and franchises", new String[][]{}},
             {"Reports", "Reports", new String[][]{}},
     };
@@ -333,6 +336,7 @@ public class PermissionService {
      * @return the names that were added (empty when everything was already there)
      */
     public List<String> addMissingDefaultPermissions() {
+        renameRenamedPermissions();
         List<String> added = new ArrayList<>();
         for (Object[] module : DEFAULT_MODULES) {
             Permission parent = ensurePermission((String) module[0], (String) module[1], null, added);
@@ -341,6 +345,26 @@ public class PermissionService {
             }
         }
         return added;
+    }
+
+    /**
+     * Permissions that got a new name. The row that exists is RENAMED IN PLACE, so every admin who was given it keeps
+     * it (the grants point at the row, not at the name). Nothing happens when the old name does not exist, or when the
+     * new name already exists (two rows are never merged by guessing).
+     */
+    private static final String[][] RENAMED_PERMISSIONS = {
+            {"Employee Management", "Team Roles"},
+    };
+
+    private void renameRenamedPermissions() {
+        for (String[] rename : RENAMED_PERMISSIONS) {
+            Optional<Permission> old = permissionRepository.findByName(rename[0]);
+            if (old.isPresent() && permissionRepository.findByName(rename[1]).isEmpty()) {
+                Permission permission = old.get();
+                permission.setName(rename[1]);
+                permissionRepository.save(permission);
+            }
+        }
     }
 
     private Permission ensurePermission(String name, String description, Permission parent, List<String> added) {

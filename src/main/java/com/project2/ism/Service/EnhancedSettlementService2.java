@@ -247,6 +247,14 @@ public class EnhancedSettlementService2 {
                 return SettlementResultDTO.alreadySettled(vendorTxId);
             }
 
+            // A transaction on risk hold must not be settled by ANY path. The hold used to be checked only when a
+            // manual batch was built, so instant settlement and the franchise bulk settlement could still pay it.
+            if (Boolean.TRUE.equals(vt.getRiskHold())) {
+                log.warn("[SETTLEMENT] Transaction {} is on risk hold, not settling | reason={}",
+                        vendorTxId, vt.getRiskHoldReason());
+                return SettlementResultDTO.failed(vendorTxId, "Transaction is on risk hold and cannot be settled.");
+            }
+
             Merchant merchant = getMerchant(merchantId);
             ProductSerialNumbers device = findDeviceForTransaction(vt, merchant);
 

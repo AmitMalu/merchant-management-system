@@ -314,6 +314,30 @@ class PayoutV2Test {
     }
 
     @Test
+    void moneyHeldForAChargeback_cannotBePaidOut_andNothingMoves() {
+        wallet.setDisputeHoldAmount(new BigDecimal("9500"));      // 10000 - 1000 - 20 would leave 8980 < 9500
+
+        PayoutResult result = service.initiatePayoutV2(request(), VENDOR);
+
+        assertEquals("FAILED", result.getStatus());
+        assertEquals(new BigDecimal("10000"), wallet.getAvailableBalance());
+        verify(payoutTxns, never()).save(any());
+        verify(adapter, never()).submit(any(), any(), any());
+        assertEquals(0, ledgerRows);
+    }
+
+    @Test
+    void aHoldSmallerThanWhatIsLeft_doesNotStopAPayout() {
+        wallet.setDisputeHoldAmount(new BigDecimal("5000"));
+        when(adapter.submit(eq(VENDOR), any(), any())).thenReturn(answer(Outcome.SUCCESS));
+
+        PayoutResult result = service.initiatePayoutV2(request(), VENDOR);
+
+        assertEquals("OK", result.getStatus());
+        assertEquals(new BigDecimal("8980"), wallet.getAvailableBalance());
+    }
+
+    @Test
     void anAmountOutsideTheVendorLimits_isRefusedBeforeAnythingMoves() {
         for (String amount : new String[]{"99", "14", "0", "100000", "250000"}) {
             PayoutRequest r = request();

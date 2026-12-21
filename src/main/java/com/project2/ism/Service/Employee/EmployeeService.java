@@ -32,8 +32,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Employee Management: an employee is an admin login (users, role ADMIN) with a department, a shift and an employee
- * code. Allowed for the SuperAdmin and for an Admin who holds the "Employee Management" permission.
+ * Team Roles: an employee is an admin login (users, role ADMIN) with a department, a shift and an employee
+ * code. Allowed for the SuperAdmin and for an Admin who holds the "Team Roles" permission.
  */
 @Service
 public class EmployeeService {
@@ -66,7 +66,7 @@ public class EmployeeService {
     private int passwordExpiryDays;
 
     /** Permission names an employee can never be given. */
-    @Value("${employee.blocked-permissions:Employee Management,Admin Management}")
+    @Value("${employee.blocked-permissions:Team Roles,Admin Management}")
     private List<String> blockedPermissions;
 
     /**

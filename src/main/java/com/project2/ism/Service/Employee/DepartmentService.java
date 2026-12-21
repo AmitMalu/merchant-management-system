@@ -38,7 +38,7 @@ public class DepartmentService {
     private final EmployeeCallerResolver callerResolver;
     private final EmployeeSessionGuard sessionGuard;
 
-    @Value("${employee.blocked-permissions:Employee Management,Admin Management}")
+    @Value("${employee.blocked-permissions:Team Roles,Admin Management}")
     private List<String> blockedPermissions;
 
     @Autowired

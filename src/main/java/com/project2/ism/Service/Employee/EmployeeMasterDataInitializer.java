@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Starting departments and shifts for Employee Management, and the "Employee Management" permission itself.
+ * Starting departments and shifts for Team Roles, and the "Team Roles" permission itself.
  *
  * Departments and shifts are only added when their table is empty, so anything a SuperAdmin changes or adds later
  * is never overwritten. The permission presets are permission names the admin sidebar uses; a name that does not
@@ -50,7 +50,7 @@ public class EmployeeMasterDataInitializer {
     @EventListener(ApplicationReadyEvent.class)
     public void seed() {
         try {
-            // adds only the permissions that do not exist yet (including "Employee Management"); never changes existing ones
+            // adds only the permissions that do not exist yet (including "Team Roles"); never changes existing ones
             permissionService.addMissingDefaultPermissions();
 
             if (departmentRepository.count() == 0) {
@@ -77,7 +77,7 @@ public class EmployeeMasterDataInitializer {
             }
         } catch (Exception e) {
             // never stop the application because of the starting data
-            log.error("Could not seed the Employee Management starting data: {}", e.getMessage(), e);
+            log.error("Could not seed the Team Roles starting data: {}", e.getMessage(), e);
         }
     }
 

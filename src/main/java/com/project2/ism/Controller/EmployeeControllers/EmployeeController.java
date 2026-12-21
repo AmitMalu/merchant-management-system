@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * Employee Management. The SuperAdmin, or an Admin with the "Employee Management" permission (checked in the
+ * Team Roles. The SuperAdmin, or an Admin with the "Team Roles" permission (checked in the
  * service from the signed login token). Errors become the right HTTP status in EmployeeExceptionHandler.
  */
 @RestController

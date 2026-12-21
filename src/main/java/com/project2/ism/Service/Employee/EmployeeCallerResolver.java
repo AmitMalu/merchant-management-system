@@ -11,16 +11,16 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 /**
- * Works out who is calling an Employee Management API and whether they may.
+ * Works out who is calling an Team Roles API and whether they may.
  *
- * Allowed: the SUPER_ADMIN, and an ADMIN who was given the "Employee Management" permission and is not themselves an
+ * Allowed: the SUPER_ADMIN, and an ADMIN who was given the "Team Roles" permission and is not themselves an
  * employee. The caller comes from the signed JWT (SecurityContext), so it cannot be edited by the caller. This is
  * a real server-side permission check, not only a hidden menu.
  */
 @Component
 public class EmployeeCallerResolver {
 
-    public static final String MANAGE_PERMISSION = "Employee Management";
+    public static final String MANAGE_PERMISSION = "Team Roles";
 
     public record Caller(String email, boolean superAdmin) {
     }
@@ -45,7 +45,7 @@ public class EmployeeCallerResolver {
             return new Caller(email, true);
         }
         if (!hasRole(auth, "ROLE_ADMIN")) {
-            throw EmployeeApiException.forbidden("Only the SuperAdmin or an Admin with the Employee Management permission can do this.");
+            throw EmployeeApiException.forbidden("Only the SuperAdmin or an Admin with the Team Roles permission can do this.");
         }
 
         User user = userRepository.findByEmail(email)
@@ -53,7 +53,7 @@ public class EmployeeCallerResolver {
         boolean granted = user.getPermissions().stream().map(Permission::getName)
                 .anyMatch(n -> MANAGE_PERMISSION.equalsIgnoreCase(n.trim()));
         if (!granted || profileRepository.existsByUserId((long) user.getId())) {
-            throw EmployeeApiException.forbidden("You do not have the Employee Management permission.");
+            throw EmployeeApiException.forbidden("You do not have the Team Roles permission.");
         }
         return new Caller(email, false);
     }

@@ -83,6 +83,35 @@ class BbpsPaymentRulesTest {
         return r;
     }
 
+    // ---------------- money held for a chargeback case
+
+    @Test
+    void moneyHeldForAChargeback_cannotBeSpentOnABillPayment() {
+        com.project2.ism.Model.MerchantWallet wallet = new com.project2.ism.Model.MerchantWallet();
+        wallet.setAvailableBalance(new BigDecimal("1000.00"));
+        wallet.setDisputeHoldAmount(new BigDecimal("700.00"));
+        when(wallets.findByMerchantIdForUpdate(5L)).thenReturn(Optional.of(wallet));
+
+        Exception e = assertThrows(Exception.class, () -> ReflectionTestUtils.invokeMethod(
+                service, "validateAndDeductMerchantBalance", 5L, new BigDecimal("400.00")));
+
+        assertTrue(String.valueOf(e.getMessage()).contains("held for chargeback"), String.valueOf(e.getMessage()));
+        assertEquals(new BigDecimal("1000.00"), wallet.getAvailableBalance());
+        verify(wallets, never()).save(any());
+    }
+
+    @Test
+    void aBillPaymentThatLeavesTheHeldAmount_isDeducted() {
+        com.project2.ism.Model.MerchantWallet wallet = new com.project2.ism.Model.MerchantWallet();
+        wallet.setAvailableBalance(new BigDecimal("1000.00"));
+        wallet.setDisputeHoldAmount(new BigDecimal("700.00"));
+        when(wallets.findByMerchantIdForUpdate(5L)).thenReturn(Optional.of(wallet));
+
+        ReflectionTestUtils.invokeMethod(service, "validateAndDeductMerchantBalance", 5L, new BigDecimal("300.00"));
+
+        assertEquals(new BigDecimal("700.00"), wallet.getAvailableBalance());
+    }
+
     // ---------------- service charge is required
 
     @Test
