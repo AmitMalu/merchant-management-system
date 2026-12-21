@@ -149,6 +149,8 @@ public class WalletAdjustmentService {
             if (balanceBeforeTran.compareTo(amount) < 0) {
                 throw new RuntimeException("Insufficient balance");
             }
+            // Money held for open chargeback cases cannot be taken out (also by a franchise pull).
+            com.project2.ism.util.DisputeHold.requireWithdrawable(merchantWallet, amount);
             balanceAfterTran = balanceBeforeTran.subtract(amount);
         } else {
             throw new RuntimeException("Invalid action on balance");

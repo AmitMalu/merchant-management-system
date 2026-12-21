@@ -83,4 +83,42 @@ class PermissionDefaultsTest {
         service.addMissingDefaultPermissions();
         assertTrue(service.addMissingDefaultPermissions().isEmpty());
     }
+
+    // ---------------------------------------------------------------- "Employee Management" is now "Team Roles"
+
+    @Test
+    void theOldEmployeeManagementPermission_isRenamedInPlace_soEveryGrantIsKept() {
+        Permission legacy = new Permission("Employee Management", "Create employees");
+        store.put("Employee Management", legacy);
+
+        List<String> added = service.addMissingDefaultPermissions();
+
+        assertEquals("Team Roles", legacy.getName(), "the same row, new name");
+        assertSame(legacy, store.get("Team Roles"));
+        assertFalse(added.contains("Team Roles"), "no second permission is created");
+        store.remove("Employee Management");               // the mock keeps the old key; a real table has one row
+        assertTrue(service.addMissingDefaultPermissions().isEmpty(), "and running it again changes nothing");
+    }
+
+    @Test
+    void ifBothNamesAlreadyExist_nothingIsRenamedOrMerged() {
+        Permission legacy = new Permission("Employee Management", "old");
+        Permission current = new Permission("Team Roles", "new");
+        store.put("Employee Management", legacy);
+        store.put("Team Roles", current);
+
+        service.addMissingDefaultPermissions();
+
+        assertEquals("Employee Management", legacy.getName());
+        assertEquals("Team Roles", current.getName());
+    }
+
+    @Test
+    void withoutTheOldPermission_teamRolesIsCreatedUnderTheDashboardModule() {
+        List<String> added = service.addMissingDefaultPermissions();
+
+        assertTrue(added.contains("Team Roles"));
+        assertEquals("Dashboard", store.get("Team Roles").getParent().getName());
+        assertNull(store.get("Employee Management"));
+    }
 }

@@ -66,7 +66,7 @@ class EmployeeCallerResolverTest {
 
     @Test
     void anAdminNeedsTheEmployeeManagementPermission() {
-        User withPermission = admin(1, "Employee Management", "Reports");
+        User withPermission = admin(1, "Team Roles", "Reports");
         loggedInAs(withPermission.getEmail(), "ROLE_ADMIN");
         assertFalse(resolver.requireManager().superAdmin());
 
@@ -77,7 +77,7 @@ class EmployeeCallerResolverTest {
 
     @Test
     void anAdminWhoIsAnEmployeeIsRefusedEvenWithThePermission() {
-        User u = admin(3, "Employee Management");
+        User u = admin(3, "Team Roles");
         when(profiles.existsByUserId(3L)).thenReturn(true);
         loggedInAs(u.getEmail(), "ROLE_ADMIN");
         assertEquals(HttpStatus.FORBIDDEN, assertThrows(EmployeeApiException.class, resolver::requireManager).getStatus());
@@ -85,7 +85,7 @@ class EmployeeCallerResolverTest {
 
     @Test
     void onlyTheSuperAdminPassesTheSuperAdminCheck() {
-        User u = admin(4, "Employee Management");
+        User u = admin(4, "Team Roles");
         loggedInAs(u.getEmail(), "ROLE_ADMIN");
         assertEquals(HttpStatus.FORBIDDEN, assertThrows(EmployeeApiException.class, resolver::requireSuperAdmin).getStatus());
     }

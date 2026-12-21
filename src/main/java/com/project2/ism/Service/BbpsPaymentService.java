@@ -693,6 +693,8 @@ public class BbpsPaymentService {
             throw new IllegalStateException("Insufficient balance. Available: " + available +
                     ", Required: " + totalDeduction);
         }
+        // Money held for open chargeback cases cannot be spent.
+        com.project2.ism.util.DisputeHold.requireWithdrawable(wallet, totalDeduction);
 
         BigDecimal newBalance = available.subtract(totalDeduction);
         wallet.setAvailableBalance(newBalance);

@@ -68,7 +68,7 @@ class EmployeeServiceTest {
                 userRepository, permissionRepository, passwordEncoder, notificationService, sessionGuard, callerResolver);
         ReflectionTestUtils.setField(service, "timezone", "Asia/Kolkata");
         ReflectionTestUtils.setField(service, "passwordExpiryDays", 90);
-        ReflectionTestUtils.setField(service, "blockedPermissions", List.of("Employee Management", "Admin Management"));
+        ReflectionTestUtils.setField(service, "blockedPermissions", List.of("Team Roles", "Admin Management"));
 
         operations = department(1L, "OPS", "Operations", "Customer List|Reports", DepartmentScopeType.EMPLOYEE);
         morning = shift(2L);
@@ -229,7 +229,7 @@ class EmployeeServiceTest {
     @Test
     void aPermissionThatCanNeverBeDelegatedIsRefusedAndNothingIsSaved() {
         CreateEmployeeRequest r = new CreateEmployeeRequest("Rajesh Kumar", "rajesh@utsabpay.in", "9876543210", 1L,
-                null, 2L, null, null, List.of("Employee Management"), null);
+                null, 2L, null, null, List.of("Team Roles"), null);
 
         EmployeeApiException e = assertThrows(EmployeeApiException.class, () -> service.create(r));
 

@@ -916,6 +916,8 @@ public class PayoutService {
             throw new IllegalStateException("Insufficient balance. Available: " + available +
                     ", Required: " + totalDeduction);
         }
+        // Money held for open chargeback cases cannot be paid out.
+        com.project2.ism.util.DisputeHold.requireWithdrawable(wallet, totalDeduction);
 
         BigDecimal newBalance = available.subtract(totalDeduction);
         wallet.setAvailableBalance(newBalance);
@@ -1516,8 +1518,9 @@ public class PayoutService {
             BigDecimal available =
                     wallet.getAvailableBalance();
 
+            // The lien the admin set, plus money held for open chargeback cases.
             BigDecimal lien =
-                    wallet.getCutOfAmount();
+                    wallet.getCutOfAmount().add(com.project2.ism.util.DisputeHold.of(wallet));
 
             BigDecimal remaining =
                     available.subtract(request.getAmount());

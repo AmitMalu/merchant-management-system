@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 
-/** Request and response shapes for Employee Management, Departments and Shifts. */
+/** Request and response shapes for Team Roles, Departments and Shifts. */
 public final class EmployeeDtos {
 
     private EmployeeDtos() {

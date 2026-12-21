@@ -10,7 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** Turns EmployeeApiException into a response with the right HTTP status, only for the Employee Management controllers. */
+/** Turns EmployeeApiException into a response with the right HTTP status, only for the Team Roles controllers. */
 @RestControllerAdvice(assignableTypes = {EmployeeController.class, DepartmentController.class, ShiftController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class EmployeeExceptionHandler {

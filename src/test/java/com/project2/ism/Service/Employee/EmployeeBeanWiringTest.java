@@ -25,8 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The application only starts when every dependency of every bean is itself a bean. A mock in a unit test hides a
  * missing one (this is how a PasswordEncoder that does not exist in this project once stopped the whole API from
- * starting). So this checks, without a database, that everything the Employee Management classes ask Spring for is
- * really a bean of the application.
+ * starting). So this checks, without a database, that everything the Team Roles and Chargeback classes ask
+ * Spring for is really a bean of the application.
  */
 class EmployeeBeanWiringTest {
 
@@ -79,12 +79,13 @@ class EmployeeBeanWiringTest {
         return beans.stream().anyMatch(wanted::isAssignableFrom);
     }
 
-    /** Every class of the Employee Management feature that Spring creates. */
+    /** Every class of the Team Roles and Chargeback features that Spring creates. */
     private static List<Class<?>> employeeBeans(Set<Class<?>> beans) {
         List<Class<?>> out = new ArrayList<>();
         for (Class<?> c : beans) {
             String n = c.getName();
             if (n.startsWith(BASE + ".Service.Employee.") || n.startsWith(BASE + ".Controller.EmployeeControllers.")
+                    || n.startsWith(BASE + ".Service.Chargeback.") || n.startsWith(BASE + ".Controller.ChargebackControllers.")
                     || n.equals(BASE + ".Security.JwtAuthFilter")) {
                 out.add(c);
             }
@@ -96,7 +97,9 @@ class EmployeeBeanWiringTest {
     void everyDependencyOfTheEmployeeManagementBeansIsARealBean() throws Exception {
         Set<Class<?>> beans = beanTypes();
         List<Class<?>> mine = employeeBeans(beans);
-        assertTrue(mine.size() >= 8, "the scan should find the Employee Management beans, found " + mine);
+        assertTrue(mine.size() >= 16, "the scan should find the Team Roles and Chargeback beans, found " + mine);
+        assertTrue(mine.stream().anyMatch(c -> c.getSimpleName().equals("ChargebackService")), "ChargebackService must be scanned");
+        assertTrue(mine.stream().anyMatch(c -> c.getSimpleName().equals("MerchantChargebackController")), "MerchantChargebackController must be scanned");
 
         List<String> missing = new ArrayList<>();
         for (Class<?> c : mine) {
