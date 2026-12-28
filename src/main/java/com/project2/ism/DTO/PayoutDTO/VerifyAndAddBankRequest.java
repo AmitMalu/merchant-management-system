@@ -7,8 +7,16 @@ public class VerifyAndAddBankRequest {
     private String accountNumber;
     private String bankHolderName;
     private String stateName;
+    private String email;           // of the account holder
+    private String mobileNumber;    // of the account holder
 
     // Getters and setters
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+
+    public String getMobileNumber() { return mobileNumber; }
+    public void setMobileNumber(String mobileNumber) { this.mobileNumber = mobileNumber; }
+
     public String getCustomerType() { return customerType; }
     public void setCustomerType(String customerType) { this.customerType = customerType; }
 

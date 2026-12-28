@@ -40,6 +40,16 @@ public class PayoutBanks {
     )
     private String ifscCode;
 
+    /**
+     * The account holder's own email and mobile (not the merchant's). Some payout vendors need them to register the
+     * beneficiary. Empty on banks saved before they were asked for.
+     */
+    @Column(name = "email", length = 100)
+    private String email;
+
+    @Column(name = "mobile_number", length = 15)
+    private String mobileNumber;
+
     @Column(name = "verified", nullable = false)
     private boolean verified = false;
 
@@ -133,6 +143,22 @@ public class PayoutBanks {
 
     public void setIfscCode(String ifscCode) {
         this.ifscCode = ifscCode;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getMobileNumber() {
+        return mobileNumber;
+    }
+
+    public void setMobileNumber(String mobileNumber) {
+        this.mobileNumber = mobileNumber;
     }
 
     public boolean isVerified() {

@@ -3,13 +3,16 @@ package com.project2.ism.Service;
 import com.project2.ism.DTO.PayoutDTO.VerifyAndAddBankRequest;
 import com.project2.ism.Exception.BankVerificationException;
 import com.project2.ism.Model.Payout.PayoutBanks;
+import com.project2.ism.Model.Payout.VendorBeneficiary;
 import com.project2.ism.Repository.PayoutBankRepository;
+import com.project2.ism.Repository.VendorBeneficiaryRepository;
 import com.project2.ism.request.BankVerificationRequest;
 import com.project2.ism.response.VerificationResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -26,6 +29,9 @@ public class PayoutBankService {
 
     @Autowired
     private VerificationService verificationService;
+
+    @Autowired
+    private VendorBeneficiaryRepository vendorBeneficiaryRepository;
 
     private static final int MAX_BANKS_PER_CUSTOMER = 20;
 
@@ -53,9 +59,34 @@ public class PayoutBankService {
         return bankOpt.get();
     }
 
+    /**
+     * Adds or corrects the account holder's email and mobile on a saved bank. Refused once a payout vendor has the
+     * old ones (or may have them), because a payout has to match what was registered there.
+     */
+    @Transactional
+    public PayoutBanks updateContact(Long bankId, String email, String mobileNumber) throws Exception {
+        String cleanEmail = BeneficiaryContact.email(email);
+        String cleanMobile = BeneficiaryContact.mobile(mobileNumber);
+        PayoutBanks bank = getBankById(bankId);
+
+        List<VendorBeneficiary> registrations = vendorBeneficiaryRepository.findByPayoutBankId(bankId);
+        if (registrations.stream().anyMatch(VendorBeneficiary::holdsContact)) {
+            throw new IllegalStateException(
+                    "The email and mobile of this account are already registered. Please contact support to change them.");
+        }
+        // not registered, or refused: start again with the new details
+        vendorBeneficiaryRepository.deleteAll(registrations);
+
+        bank.setEmail(cleanEmail);
+        bank.setMobileNumber(cleanMobile);
+        return payoutBankRepository.save(bank);
+    }
+
     public PayoutBanks verifyAndAddBank(Long customerId, VerifyAndAddBankRequest request) throws Exception {
-        // Step 1: Validate basic requirements
+        // Step 1: Validate basic requirements (before the verification, which costs money)
         validateBankDetails(request);
+        String email = BeneficiaryContact.email(request.getEmail());
+        String mobileNumber = BeneficiaryContact.mobile(request.getMobileNumber());
 
         // Step 2: Check if customer already has 20 banks
         long bankCount = payoutBankRepository.countByCustomerTypeAndCustomerId(
@@ -181,6 +212,8 @@ public class PayoutBankService {
             );
 
             payoutBank.setVerified(true);
+            payoutBank.setEmail(email);
+            payoutBank.setMobileNumber(mobileNumber);
 
             log.info("Saving verified bank into database...");
 

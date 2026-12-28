@@ -234,7 +234,7 @@ public class UserService {
 
             String token = UUID.randomUUID().toString();
 
-            log.debug("Generated reset token for user {}: {}", user.getId(), token);
+            log.debug("Generated reset token for user {}", user.getId());
 
             user.setResetToken(token);
             user.setResetTokenExpiry(LocalDateTime.now().plusMinutes(10));
@@ -244,8 +244,6 @@ public class UserService {
             log.info("Reset token saved successfully for userId: {}", user.getId());
 
             String resetLink = "https://portal.utsabpay.com/reset-password?token=" + token;
-
-            log.debug("Reset link generated: {}", resetLink);
 
             String htmlMessage = """
                     <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e0e0e0;border-radius:8px;overflow:hidden;">
@@ -351,12 +349,12 @@ public class UserService {
     @Transactional
     public ResetStatus resetPassword(String token, String newPassword) {
 
-        log.info("Starting password reset for token: {}", token);
+        log.info("Starting password reset");
 
         Optional<User> userOptional = userRepository.findByResetToken(token);
 
         if (userOptional.isEmpty()) {
-            log.warn("Invalid reset token: {}", token);
+            log.warn("Invalid reset token");
             return ResetStatus.INVALID;
         }
 

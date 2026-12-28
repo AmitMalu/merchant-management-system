@@ -105,7 +105,7 @@ public class PayoutRoutingPlanner {
         LocalDate today = LocalDate.now();
         for (RoutePlanVendor v : plan.vendors()) {
             if (!hasAdapter.test(v.vendorId())) {
-                notes.add(v.priority() + ". " + v.vendorName() + ": payouts cannot be sent to this vendor yet");
+                notes.add(v.priority() + ". " + v.vendorName() + ": cannot take this payout");
                 refusals.add(new RoutePlanRefusal(v.priority(), null));
                 continue;
             }

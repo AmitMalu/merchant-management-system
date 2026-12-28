@@ -36,7 +36,8 @@ public class WebConfig implements WebMvcConfigurer {
                         "/update-transaction/**",    //remove this later
                         "/admin/logs",
                         "/admin-logs",
-                        "/payment-payout/callback"
+                        "/payment-payout/callback",
+                        "/nixasoft/callback"
                 );
     }
 }

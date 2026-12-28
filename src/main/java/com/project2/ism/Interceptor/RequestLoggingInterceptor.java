@@ -17,9 +17,13 @@ import org.springframework.web.util.ContentCachingResponseWrapper;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Component
 public class RequestLoggingInterceptor implements HandlerInterceptor {
@@ -27,6 +31,23 @@ public class RequestLoggingInterceptor implements HandlerInterceptor {
     private static final String START_TIME_ATTR = "startTime";
     private static final String REQUEST_LOG_ATTR = "requestLog";
 
+    /**
+     * Names whose value is never stored: anything ending in password, token or secret, and the keys and
+     * user ids of the Vendor Credentials screen.
+     */
+    private static final String SECRET_NAMES = "(?:[A-Za-z_]*(?:password|token|secret)"
+            + "|(?:secretKey|saltKey|encryptDecryptKey|apiKey)(?:Uat|Prod)?|userId(?:Uat|Prod))";
+
+    private static final Pattern SECRET_NAME = Pattern.compile(SECRET_NAMES, Pattern.CASE_INSENSITIVE);
+
+    /** A secret written as a URL or form parameter; group 1 is the name and "=". */
+    private static final Pattern SECRET_PARAM = Pattern.compile(
+            "((?:^|[?&])" + SECRET_NAMES + "=)[^&#\"\\s]*", Pattern.CASE_INSENSITIVE);
+
+    /** A field name in JSON text, also in text that is cut off or otherwise not valid JSON. */
+    private static final Pattern JSON_FIELD = Pattern.compile("\"(\\w+)\"\\s*:");
+
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final LogService logService;
     private final JwtService jwtUtil;
@@ -73,7 +94,7 @@ public class RequestLoggingInterceptor implements HandlerInterceptor {
 
         // Set request details
         requestLog.setRequestMethod(request.getMethod());
-        requestLog.setRequestUrl(getFullURL(request));
+        requestLog.setRequestUrl(hideSecrets(getFullURL(request)));
         requestLog.setIpAddress(getClientIpAddress(request));
         requestLog.setUserAgent(request.getHeader("User-Agent"));
         requestLog.setSessionId(request.getSession(false) != null ? request.getSession().getId() : null);
@@ -131,10 +152,7 @@ public class RequestLoggingInterceptor implements HandlerInterceptor {
             byte[] content = wrapper.getContentAsByteArray();
             if (content.length > 0) {
                 String requestBody = new String(content, StandardCharsets.UTF_8);
-                // Limit body size to prevent database issues
-                if (requestBody.length() > 5000) {
-                    requestBody = requestBody.substring(0, 5000) + "... [truncated]";
-                }
+                // secrets are hidden first: a body that has been cut short can no longer be read as JSON
                 if (request.getRequestURI().contains("/login")) {
                     try {
                         ObjectMapper mapper = new ObjectMapper();
@@ -142,15 +160,13 @@ public class RequestLoggingInterceptor implements HandlerInterceptor {
                         ObjectNode masked = mapper.createObjectNode();
                         masked.put("email", node.has("email") ? node.get("email").asText() : "[UNKNOWN]");
                         masked.put("password", "[PROTECTED]");
-                        requestLog.setRequestBody(masked.toString());
+                        requestLog.setRequestBody(limit(masked.toString()));
                     } catch (Exception e) {
                         requestLog.setRequestBody("{\"password\":\"[PROTECTED]\"}");
                     }
                 } else {
-                    requestLog.setRequestBody(requestBody);
+                    requestLog.setRequestBody(limit(hideSecretsInBody(requestBody)));
                 }
-
-
             }
         }
         // Set response body if available
@@ -159,11 +175,7 @@ public class RequestLoggingInterceptor implements HandlerInterceptor {
             byte[] content = wrapper.getContentAsByteArray();
             if (content.length > 0) {
                 String responseBody = new String(content, StandardCharsets.UTF_8);
-                // Limit body size to prevent database issues
-                if (responseBody.length() > 5000) {
-                    responseBody = responseBody.substring(0, 5000) + "... [truncated]";
-                }
-                requestLog.setResponseBody(responseBody);
+                requestLog.setResponseBody(limit(hideSecretsInBody(responseBody)));
             }
         }
 
@@ -184,6 +196,58 @@ public class RequestLoggingInterceptor implements HandlerInterceptor {
                 uri.contains("/swagger") ||
                 uri.contains("/api-docs") ||
                 uri.contains("/admin-logs");
+    }
+
+    static String hideSecrets(String text) {
+        return text == null ? null : SECRET_PARAM.matcher(text).replaceAll("$1[HIDDEN]");
+    }
+
+    /** A request or response body as it may be stored: JSON fields and parameters with secrets hidden. */
+    static String hideSecretsInBody(String body) {
+        if (body == null || !hasSecretField(body)) {
+            return hideSecrets(body);
+        }
+        try {
+            JsonNode root = JSON.readTree(body);
+            hideSecretFields(root);
+            return hideSecrets(root.toString());
+        } catch (IOException e) {
+            // it names a secret but cannot be read, so none of it is kept
+            return "[HIDDEN: unreadable body holding a password or token]";
+        }
+    }
+
+    private static boolean hasSecretField(String body) {
+        Matcher field = JSON_FIELD.matcher(body);
+        while (field.find()) {
+            if (SECRET_NAME.matcher(field.group(1)).matches()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void hideSecretFields(JsonNode node) {
+        if (node instanceof ObjectNode object) {
+            List<String> names = new ArrayList<>();
+            object.fieldNames().forEachRemaining(names::add);
+            for (String name : names) {
+                JsonNode value = object.get(name);
+                // true/false and null say nothing about the secret itself
+                if (SECRET_NAME.matcher(name).matches() && !value.isNull() && !value.isBoolean()) {
+                    object.put(name, "[HIDDEN]");
+                } else {
+                    hideSecretFields(value);
+                }
+            }
+        } else if (node.isArray()) {
+            node.forEach(RequestLoggingInterceptor::hideSecretFields);
+        }
+    }
+
+    /** Limit body size to prevent database issues. */
+    private static String limit(String body) {
+        return body.length() > 5000 ? body.substring(0, 5000) + "... [truncated]" : body;
     }
 
     private String getFullURL(HttpServletRequest request) {
@@ -219,7 +283,8 @@ public class RequestLoggingInterceptor implements HandlerInterceptor {
             String headerName = headerNames.nextElement();
             // Skip sensitive headers
             if (!isSensitiveHeader(headerName)) {
-                headers.put(headerName, request.getHeader(headerName));
+                // Referer repeats the page URL, which on the reset page holds the token
+                headers.put(headerName, hideSecrets(request.getHeader(headerName)));
             }
         }
 
