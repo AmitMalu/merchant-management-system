@@ -528,8 +528,7 @@ public class BillPayConfigService {
             credentials = credentialsService
                     .getBillAvenueCredentials(vendorId);
 
-            log.info("Credentials fetched successfully. User ID: {}, Salt Key: [PROTECTED], Encrypt Key: [PROTECTED]",
-                    credentials.userId());
+            log.info("Credentials fetched successfully. User ID: [PROTECTED], Salt Key: [PROTECTED], Encrypt Key: [PROTECTED]");
 
             // ================================
             // STEP 3: PREPARE REQUEST OBJECT
@@ -540,7 +539,7 @@ public class BillPayConfigService {
             log.debug("Setting Agent ID...");
             assert request != null;
             request.setAgentId(credentials.secretKey());
-            log.info("Agent ID set to: {}", request.getAgentId());
+            log.info("Agent ID set from vendor credentials");
 
             // ================================
             // STEP 4: SET AGENT DEVICE INFO
@@ -639,9 +638,8 @@ public class BillPayConfigService {
                     + "&instituteId=" + credentials.userId()
                     + "&encRequest=" + encryptedRequest;
 
-            log.info("API URL built successfully. URL: {}?accessCode=[PROTECTED]&requestId={}&ver=1.0&instituteId={}&encRequest=[PROTECTED]",
-                    url, requestId, credentials.userId());
-            log.debug("Full URL (with encrypted request): {}", finalUrl);
+            log.info("API URL built successfully. URL: {}?accessCode=[PROTECTED]&requestId={}&ver=1.0&instituteId=[PROTECTED]&encRequest=[PROTECTED]",
+                    url, requestId);
 
             // ================================
             // STEP 10: PREPARE HEADERS
@@ -663,8 +661,8 @@ public class BillPayConfigService {
             // STEP 12: MAKE API CALL
             // ================================
             log.info("Calling Bill Avenue API...");
-            log.info("Method: POST, URL: {}?accessCode=[PROTECTED]&requestId={}&ver=1.0&instituteId={}",
-                    url, requestId, credentials.userId());
+            log.info("Method: POST, URL: {}?accessCode=[PROTECTED]&requestId={}&ver=1.0&instituteId=[PROTECTED]",
+                    url, requestId);
 
             long startTime = System.currentTimeMillis();
 

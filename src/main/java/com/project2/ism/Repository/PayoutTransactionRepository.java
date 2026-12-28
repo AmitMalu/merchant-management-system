@@ -2,6 +2,8 @@ package com.project2.ism.Repository;
 
 import com.project2.ism.Model.Payout.PayoutTransaction;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -52,6 +54,12 @@ public interface PayoutTransactionRepository extends JpaRepository<PayoutTransac
             + "WHERE p.vendorId = :vendorId AND p.createdAt >= :from AND p.status IN :statuses")
     DailyUsage dailyUsage(@Param("vendorId") Long vendorId, @Param("from") LocalDateTime from,
                           @Param("statuses") java.util.Collection<PayoutTransaction.PayoutStatus> statuses);
+
+    Page<PayoutTransaction> findByVendorIdAndStatus(Long vendorId, PayoutTransaction.PayoutStatus status,
+                                                    Pageable page);
+
+    List<PayoutTransaction> findByVendorIdAndStatusAndCreatedAtBeforeOrderByCreatedAtDesc(
+            Long vendorId, PayoutTransaction.PayoutStatus status, LocalDateTime before);
 
     boolean existsByMerchantRefId(String merchantRefId);
 

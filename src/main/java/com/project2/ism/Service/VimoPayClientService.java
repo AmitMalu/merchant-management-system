@@ -266,15 +266,15 @@ public class VimoPayClientService {
 
                 decryptedResponse = encryptedResponse; // store plain error JSON
 
-            // Save FULL log (NO NULLS)
+            // Save FULL log (NO NULLS), with the token itself hidden
             saveLog(
                     vendorId,
                     "TOKEN",
                     requestPayload,
                     encryptedRequest,
-                    encryptedResponse,
+                    maskToken(encryptedResponse),
                     statusCode,
-                    decryptedResponse
+                    maskToken(decryptedResponse)
             );
 
             // Parse decrypted response
@@ -297,13 +297,29 @@ public class VimoPayClientService {
                     "TOKEN",
                     requestPayload,
                     encryptedRequest,
-                    encryptedResponse,
+                    maskToken(encryptedResponse),
                     statusCode,
-                    decryptedResponse + " | ERROR: " + e.getMessage()
+                    maskToken(decryptedResponse) + " | ERROR: " + e.getMessage()
             );
 
             throw new RuntimeException("Token API failed", e);
         }
+    }
+
+    /**
+     * The token API answer as it may be written to the vendor log: "data" holds the token, so it is replaced.
+     * An answer that is not a JSON object with "data" is returned unchanged.
+     */
+    static String maskToken(String response) {
+        try {
+            com.fasterxml.jackson.databind.JsonNode node = new ObjectMapper().readTree(response);
+            if (node instanceof com.fasterxml.jackson.databind.node.ObjectNode object && object.hasNonNull("data")) {
+                return object.put("data", "[HIDDEN]").toString();
+            }
+        } catch (Exception ignored) {
+            // not JSON ("N/A" or an error page): no token field to hide
+        }
+        return response;
     }
 
     private String callTokenApiForBbps(Long vendorId, String baseUrl) {
@@ -322,12 +338,6 @@ public class VimoPayClientService {
             headers.set("saltKey", credentialsService.getSaltKey(vendorId));
             headers.set("encryptdecryptKey", credentialsService.getEncryptDecryptKey(vendorId));
             headers.set("userId", credentialsService.getUserId(vendorId));
-
-            log.info("Request Headers:");
-            log.info("secretKey          : {}", credentialsService.getSecretKey(vendorId));
-            log.info("saltKey            : {}", credentialsService.getSaltKey(vendorId));
-            log.info("encryptdecryptKey  : {}", credentialsService.getEncryptDecryptKey(vendorId));
-            log.info("userId             : {}", credentialsService.getUserId(vendorId));
 
             HttpEntity<Void> entity = new HttpEntity<>(headers);
 

@@ -51,6 +51,11 @@ public class SecurityConfig {
                         // SMS on/off switches: admins only.
                         .requestMatchers("/sms-settings/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
 
+                        // These create an account with whatever role is asked for: admins only. They used
+                        // to fall under /users/** below, open to anyone without a login.
+                        .requestMatchers("/users/signup", "/users/create-system-user")
+                        .hasAnyRole("ADMIN", "SUPER_ADMIN")
+
                         .requestMatchers("/users/**").permitAll()
 
                         .requestMatchers("/actuator/health").permitAll()
@@ -81,6 +86,9 @@ public class SecurityConfig {
                         // rests on the payload decrypting with the vendor key, and
                         // PayoutService refuses callbacks that conflict with a final status.
                         .requestMatchers("/payment-payout/callback").permitAll()
+
+                        // Nixasoft's callback. It is unsigned, so it only triggers a status check with them.
+                        .requestMatchers("/nixasoft/callback").permitAll()
 
                         .requestMatchers(
                                 "/vendors/**",

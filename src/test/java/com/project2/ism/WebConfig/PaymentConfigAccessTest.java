@@ -61,6 +61,9 @@ class PaymentConfigAccessTest {
             "/payment-vendor-routing", "/payment-vendor-routing/5",
             "/payment-routing", "/payment-routing/5", "/payment-routing/5/assignments", "/payment-routing/simulate",
             "/payment-routing/seed-defaults", "/payment-routing/product-vendors", "/payment-routing/audit",
+            "/payment-routing/nixasoft/overview", "/payment-routing/nixasoft/balance",
+            "/payment-routing/nixasoft/beneficiaries", "/payment-routing/nixasoft/beneficiaries/5/check",
+            "/payment-routing/nixasoft/payouts", "/payment-routing/nixasoft/payouts/5/check",
             "/billpay/config/sync-billers");
 
     private static final List<HttpMethod> METHODS = List.of(HttpMethod.GET, HttpMethod.POST, HttpMethod.PUT, HttpMethod.DELETE);

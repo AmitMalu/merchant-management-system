@@ -163,7 +163,7 @@ public class UserController {
             @RequestParam String token,
             @RequestParam String newPassword) {
 
-        log.info("Reset password request received. Token: {}", token);
+        log.info("Reset password request received");
 
         try {
 
@@ -183,7 +183,7 @@ public class UserController {
 
         } catch (Exception ex) {
 
-            log.error("Error while resetting password for token: {}", token, ex);
+            log.error("Error while resetting password", ex);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Something went wrong.");
         }
     }

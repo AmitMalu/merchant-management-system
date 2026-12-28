@@ -16,6 +16,18 @@ public interface PayoutVendorAdapter {
     /** Does this adapter serve the vendor with this id? */
     boolean supports(Long vendorId);
 
+    /** The highest amount this vendor takes, or null for the normal payout maximum. */
+    default BigDecimal maxAmount() {
+        return null;
+    }
+
+    /**
+     * Why this vendor cannot take this payout (for the log), or null when it can. Asked before any money moves.
+     */
+    default String cannotPay(PayoutRequest request) {
+        return null;
+    }
+
     /** Send the payout. May throw: the caller treats that as an UNKNOWN outcome. */
     AttemptResult submit(Long vendorId, PayoutRequest request, BigDecimal charges);
 

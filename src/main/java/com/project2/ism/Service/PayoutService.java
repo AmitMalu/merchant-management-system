@@ -672,7 +672,16 @@ public class PayoutService {
                     BeneficiaryNameValidator.blockedMessage(request.getBeneficiaryName()));
         }
 
-        validatePayoutSettings(request);
+        validatePayoutSettings(request, highestAmount());
+
+        // Above the normal maximum only a vendor that allows more can pay, and only if it is ready for this bank.
+        boolean aboveNormal = request.getAmount().compareTo(payoutMaxAmount) > 0;
+        String notForThisAmount = "Payouts above Rs " + payoutMaxAmount.stripTrailingZeros().toPlainString()
+                + " are not available for this bank account yet.";
+        if (aboveNormal && (payoutAdapters == null
+                || payoutAdapters.stream().allMatch(a -> whyNot(a, request) != null))) {
+            throw new IllegalArgumentException(notForThisAmount);
+        }
 
         // Which vendor serves this payout. Without "Use routing for payouts" (the default) it is the fixed
         // vendor, one try, exactly as before. With it, the account's routing decides, and the vendor's limits
@@ -682,10 +691,18 @@ public class PayoutService {
         int waitSeconds = 0;
         if (routingPlanner != null) {
             PayoutRoutingPlanner.Choice choice = routingPlanner.choose(request.getInitiatorType(),
-                    request.getInitiatorId(), request.getAmount(), vendorId, id -> adapterFor(id) != null);
+                    request.getInitiatorId(), request.getAmount(), vendorId,
+                    id -> whyNot(adapterFor(id), request) == null);
             useVendorId = choice.vendorId();
             tries = choice.tries();
             waitSeconds = choice.waitSeconds();
+        }
+        String why = whyNot(adapterFor(useVendorId), request);
+        if (why != null) {
+            log.warn("Payout (V2) refused before the debit | vendorId={} | amount={} | {}",
+                    useVendorId, request.getAmount(), why);
+            throw new IllegalArgumentException(
+                    aboveNormal ? notForThisAmount : PayoutRoutingPlanner.NOT_AVAILABLE);
         }
 
         BigDecimal charges = paymentChargeService.calculateCharges(
@@ -959,7 +976,7 @@ public class PayoutService {
             "^\\s*(?:(?:mr|mrs|ms|miss|mx|dr|prof|shri|smt)(?:\\.\\s*|\\s+))+",
             java.util.regex.Pattern.CASE_INSENSITIVE);
 
-    static String sanitizeBeneficiaryName(String name) {
+    public static String sanitizeBeneficiaryName(String name) {
         if (name == null) {
             return null;
         }
@@ -1472,21 +1489,55 @@ public class PayoutService {
 
     /** Refuses an amount the vendor would refuse anyway, so nothing is debited and refunded for nothing. */
     void validateAmountLimits(BigDecimal amount) {
+        validateAmountLimits(amount, payoutMaxAmount);
+    }
+
+    private void validateAmountLimits(BigDecimal amount, BigDecimal maximum) {
         if (amount == null) {
             throw new IllegalArgumentException("Payout amount is required.");
         }
-        if (amount.compareTo(payoutMinAmount) < 0 || amount.compareTo(payoutMaxAmount) > 0) {
+        if (amount.compareTo(payoutMinAmount) < 0 || amount.compareTo(maximum) > 0) {
             throw new IllegalArgumentException("Payout amount must be between Rs "
                     + payoutMinAmount.stripTrailingZeros().toPlainString() + " and Rs "
-                    + payoutMaxAmount.stripTrailingZeros().toPlainString() + ".");
+                    + maximum.stripTrailingZeros().toPlainString() + ".");
         }
+    }
+
+    /** The highest amount any vendor of the new flow takes. Some take more than the normal payout maximum. */
+    private BigDecimal highestAmount() {
+        BigDecimal highest = payoutMaxAmount;
+        if (payoutAdapters != null) {
+            for (PayoutVendorAdapter a : payoutAdapters) {
+                if (a.maxAmount() != null) {
+                    highest = highest.max(a.maxAmount());
+                }
+            }
+        }
+        return highest;
+    }
+
+    /** Why this vendor cannot take this payout, or null when it can. */
+    private String whyNot(PayoutVendorAdapter adapter, PayoutRequest request) {
+        if (adapter == null) {
+            return "payouts cannot be sent to this vendor";
+        }
+        BigDecimal maximum = adapter.maxAmount() != null ? adapter.maxAmount() : payoutMaxAmount;
+        if (request.getAmount().compareTo(maximum) > 0) {
+            return "the amount is above what this vendor takes";
+        }
+        return adapter.cannotPay(request);
     }
 
     private void validatePayoutSettings(
             PayoutRequest request) {
+        validatePayoutSettings(request, payoutMaxAmount);
+    }
+
+    private void validatePayoutSettings(
+            PayoutRequest request, BigDecimal maximum) {
 
         // Before any wallet is read or touched.
-        validateAmountLimits(request.getAmount());
+        validateAmountLimits(request.getAmount(), maximum);
 
         if ("MERCHANT".equalsIgnoreCase(request.getInitiatorType())) {
 

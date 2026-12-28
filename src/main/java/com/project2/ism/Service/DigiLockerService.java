@@ -206,10 +206,21 @@ public class DigiLockerService {
                     objectMapper.writeValueAsString(request)
             );
 
-            apiLog.setResponseBody(
+            // the log row keeps the answer with the session token hidden, also where the URL repeats it
+            String loggedResponse =
                     objectMapper.writeValueAsString(
                             response.getBody()
-                    )
+                    );
+
+            String sessionToken =
+                    response.getBody().getData().getToken();
+
+            if (sessionToken != null && !sessionToken.isBlank()) {
+                loggedResponse = loggedResponse.replace(sessionToken, "[HIDDEN]");
+            }
+
+            apiLog.setResponseBody(
+                    loggedResponse
             );
 
             apiLog.setClientId(

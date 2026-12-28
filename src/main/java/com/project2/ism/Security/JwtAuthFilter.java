@@ -244,7 +244,6 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         String path = request.getRequestURI();
         return path.equals("/users/login") ||
-                path.equals("/users/signup") ||
                 path.startsWith("/actuator/health") ||
                 path.equals("/razorpay/notification") ||
                 path.equals("/mosambee/notification") ||

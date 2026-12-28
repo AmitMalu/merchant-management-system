@@ -234,6 +234,54 @@ class PayoutV2Test {
         assertEquals(1, ledgerRows);
     }
 
+    // ---------------------------------------------------------------- a vendor that takes larger amounts
+
+    @Test
+    void aboveTheNormalMaximum_goesOnlyToAVendorThatTakesIt() {
+        wallet.setAvailableBalance(new BigDecimal("500000"));
+        PayoutVendorAdapter big = mock(PayoutVendorAdapter.class);
+        when(big.supports(2L)).thenReturn(true);
+        when(big.maxAmount()).thenReturn(new BigDecimal("200000"));
+        when(big.submit(eq(2L), any(), any())).thenReturn(answer(Outcome.PENDING));
+        ReflectionTestUtils.setField(service, "payoutAdapters", List.of(adapter, big));
+        PayoutRequest large = request();
+        large.setAmount(new BigDecimal("150000"));
+
+        PayoutResult result = service.initiatePayoutV2(large, 2L);
+
+        assertEquals("PENDING", result.getStatus());
+        assertEquals(new BigDecimal("349980"), wallet.getAvailableBalance());
+    }
+
+    @Test
+    void aboveTheNormalMaximum_theNormalVendorRefusesBeforeAnyDebit() {
+        wallet.setAvailableBalance(new BigDecimal("500000"));
+        PayoutVendorAdapter big = mock(PayoutVendorAdapter.class);
+        when(big.maxAmount()).thenReturn(new BigDecimal("200000"));
+        ReflectionTestUtils.setField(service, "payoutAdapters", List.of(adapter, big));
+        PayoutRequest large = request();
+        large.setAmount(new BigDecimal("150000"));
+
+        PayoutResult result = service.initiatePayoutV2(large, VENDOR);
+
+        assertEquals("FAILED", result.getStatus());
+        assertTrue(result.getMessage().contains("above Rs 99999"), result.getMessage());
+        assertEquals(new BigDecimal("500000"), wallet.getAvailableBalance());
+        assertEquals(0, ledgerRows);
+        verify(adapter, never()).submit(any(), any(), any());
+    }
+
+    @Test
+    void aVendorThatCannotTakeThePayout_refusesBeforeAnyDebit() {
+        when(adapter.cannotPay(any())).thenReturn("the beneficiary is not active");
+
+        PayoutResult result = service.initiatePayoutV2(request(), VENDOR);
+
+        assertEquals("FAILED", result.getStatus());
+        assertEquals(new BigDecimal("10000"), wallet.getAvailableBalance());
+        assertEquals(0, ledgerRows);
+    }
+
     // ---------------------------------------------------------------- a franchise pays out too
 
     private FranchiseWallet franchiseSetup() {
