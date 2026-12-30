@@ -90,7 +90,9 @@ class NixasoftPayoutStatusServiceTest {
         service.checkByReference("MER100");
         service.checkByReference("MER555");
 
-        verifyNoInteractions(client, payoutService);
+        verify(client).recordCallback(7L, "MER100");     // the settled payout's callback is only noted in the log
+        verifyNoMoreInteractions(client);
+        verifyNoInteractions(payoutService);
     }
 
     @Test

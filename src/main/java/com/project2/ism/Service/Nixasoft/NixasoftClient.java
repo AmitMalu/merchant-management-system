@@ -112,7 +112,7 @@ public class NixasoftClient {
             sent = objectMapper.writeValueAsString(
                     Map.of("encryptedData", NixasoftCrypto.encrypt(plainJson, credentials.key())));
         } catch (RuntimeException | JsonProcessingException e) {
-            return notSent(api, e);
+            return notSent(vendorId, api, e);
         }
         return call(vendorId, api, path, credentials, plainJson, sent);
     }
@@ -124,13 +124,19 @@ public class NixasoftClient {
             credentials = credentials(vendorId);
             json = payload == null ? null : objectMapper.writeValueAsString(payload);
         } catch (RuntimeException | JsonProcessingException e) {
-            return notSent(api, e);
+            return notSent(vendorId, api, e);
         }
         return call(vendorId, api, path, credentials, json, json);
     }
 
-    private NixasoftReply notSent(String api, Exception e) {
+    /** Notes that Nixasoft called us about one of our payouts. What they sent is not believed, so it is not kept. */
+    public void recordCallback(Long vendorId, String requestId) {
+        save(vendorId, "nixasoft-callback", "{\"requestId\":\"" + requestId + "\"}", null, null, 200, null);
+    }
+
+    private NixasoftReply notSent(Long vendorId, String api, Exception e) {
         log.error("{} not sent: {}", api, e.getMessage());
+        save(vendorId, api, null, null, "Not sent: " + e.getMessage(), 0, null);
         return NixasoftReply.notSent(e.getMessage());
     }
 

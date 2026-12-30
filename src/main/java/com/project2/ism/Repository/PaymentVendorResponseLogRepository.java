@@ -9,7 +9,8 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDateTime;
 
 @Repository
-public interface PaymentVendorResponseLogRepository extends JpaRepository<PaymentVendorResponseLog, Long> {
+public interface PaymentVendorResponseLogRepository extends JpaRepository<PaymentVendorResponseLog, Long>,
+        org.springframework.data.jpa.repository.JpaSpecificationExecutor<PaymentVendorResponseLog> {
 
     Page<PaymentVendorResponseLog> findByOrderByCreatedOnDesc(Pageable pageable);
 
