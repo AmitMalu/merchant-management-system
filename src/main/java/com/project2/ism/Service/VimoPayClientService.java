@@ -10,6 +10,7 @@ import com.project2.ism.DTO.PayoutDTO.VimoEncryptedRequest;
 import com.project2.ism.Exception.VendorRejectedException;
 import com.project2.ism.Model.Payment.PaymentVendorResponseLog;
 import com.project2.ism.Repository.PaymentVendorResponseLogRepository;
+import com.project2.ism.util.VendorResponseLogWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,6 +43,7 @@ public class VimoPayClientService {
     private final VendorBillerCategoryService vendorBillerCategoryService;
     private final VendorBillerCodeService vendorBillerCodeService;
     private final PaymentVendorResponseLogRepository paymentVendorResponseLogRepository;
+    private final VendorResponseLogWriter failureLogWriter;
     private final ObjectMapper objectMapper;
     private final WebClient webClient;
 
@@ -83,6 +85,7 @@ public class VimoPayClientService {
                                 VendorBillerCategoryService vendorBillerCategoryService,
                                 VendorBillerCodeService vendorBillerCodeService,
                                 PaymentVendorResponseLogRepository paymentVendorResponseLogRepository,
+                                VendorResponseLogWriter failureLogWriter,
                                 ObjectMapper objectMapper,
                                 WebClient.Builder webClientBuilder) {
         this.credentialsService = credentialsService;
@@ -93,6 +96,7 @@ public class VimoPayClientService {
         this.vendorBillerCategoryService = vendorBillerCategoryService;
         this.vendorBillerCodeService = vendorBillerCodeService;
         this.paymentVendorResponseLogRepository = paymentVendorResponseLogRepository;
+        this.failureLogWriter = failureLogWriter;
         this.objectMapper = objectMapper;
         this.webClient = webClientBuilder
                 .build();
@@ -291,14 +295,14 @@ public class VimoPayClientService {
 
             log.error("Token API failed", e);
 
-            // SAVE ERROR LOG ALSO (NO NULLS)
-            saveLog(
+            // Saved apart from the payout's transaction: that one is rolled back when there is no token
+            saveFailure(
                     vendorId,
                     "TOKEN",
                     requestPayload,
                     encryptedRequest,
                     maskToken(encryptedResponse),
-                    statusCode,
+                    e instanceof WebClientResponseException http ? http.getRawStatusCode() : statusCode,
                     maskToken(decryptedResponse) + " | ERROR: " + e.getMessage()
             );
 
@@ -393,6 +397,7 @@ public class VimoPayClientService {
         headers.set("userId", credentialsService.getUserId(vendorId));
         headers.set(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE);
 
+        boolean saved = false;
         try {
             long start = System.currentTimeMillis();
             ResponseEntity<String> resp = webClient.get()
@@ -407,6 +412,7 @@ public class VimoPayClientService {
             int status = resp != null ? resp.getStatusCodeValue() : 0;
 
             saveLog(vendorId, path, null, null, respBody, status, null);
+            saved = true;
 
             if (status == 401) {
                 // signal unauthorized to caller
@@ -422,9 +428,16 @@ public class VimoPayClientService {
 
         } catch (WebClientResponseException e) {
             log.warn("GET {} returned status {}", path, e.getRawStatusCode());
+            if (!saved) {
+                saveFailure(vendorId, path, null, null, e.getResponseBodyAsString(), e.getRawStatusCode(),
+                        "ERROR: " + e.getMessage());
+            }
             throw e;
         } catch (Exception e) {
             log.error("Error calling GET " + path, e);
+            if (!saved) {
+                saveFailure(vendorId, path, null, null, null, 0, "ERROR: " + e.getMessage());
+            }
             throw new RuntimeException(e);
         }
     }
@@ -451,6 +464,8 @@ public class VimoPayClientService {
             throw new RuntimeException("Failed to build encrypted body", ex);
         }
 
+        String answer = null;
+        int answerStatus = 0;
         try {
             long start = System.currentTimeMillis();
 
@@ -466,6 +481,8 @@ public class VimoPayClientService {
 
             String respBody = resp != null ? resp.getBody() : null;
             int status = resp != null ? resp.getStatusCodeValue() : 0;
+            answer = respBody;
+            answerStatus = status;
 
             log.info("Vendor API response | path={} | status={} | time={}ms",
                     path, status, duration);
@@ -514,6 +531,8 @@ public class VimoPayClientService {
         } catch (WebClientResponseException e) {
             log.warn("Vendor POST failed | path={} | status={}",
                     path, e.getRawStatusCode(), e);
+            saveFailure(vendorId, path, plainJson, requestBody, e.getResponseBodyAsString(), e.getRawStatusCode(),
+                    "ERROR: " + e.getMessage());
             throw e;
 
         } catch (VendorRejectedException e) {
@@ -523,6 +542,7 @@ public class VimoPayClientService {
 
         } catch (Exception e) {
             log.error("Vendor POST exception | path={}", path, e);
+            saveFailure(vendorId, path, plainJson, requestBody, answer, answerStatus, "ERROR: " + e.getMessage());
             throw new RuntimeException(e);
         }
     }
@@ -1057,6 +1077,35 @@ public class VimoPayClientService {
         }
     }
 
+
+    /**
+     * A call that went wrong, saved in its own transaction: it stays when the payout is rolled back, and a failed
+     * insert cannot spoil the payout. Long error pages are cut so they fit the column.
+     */
+    private void saveFailure(Long vendorId, String apiName, String requestPayload, String encryptedRequest,
+                             String encryptedResponse, int statusCode, String note) {
+        try {
+            PaymentVendorResponseLog l = new PaymentVendorResponseLog();
+            l.setVendorId(vendorId);
+            l.setApiName(apiName);
+            l.setRequestPayload(fit(requestPayload));
+            l.setEncryptedRequest(fit(encryptedRequest));
+            l.setEncryptedResponse(fit(encryptedResponse));
+            l.setDecryptedResponse(fit(note));
+            l.setStatusCode(statusCode);
+            l.setCreatedOn(LocalDateTime.now());
+            failureLogWriter.write(l);
+        } catch (Exception e) {
+            log.warn("Failed to persist vendor failure log | api={}", apiName, e);
+        }
+    }
+
+    private static String fit(String s) {
+        if (s == null || s.isBlank()) {
+            return "N/A";
+        }
+        return s.length() > 15_000 ? s.substring(0, 15_000) + "... [truncated]" : s;
+    }
 
     private String concat(String base, String path) {
         if (path == null || path.isBlank()) return base;

@@ -154,8 +154,11 @@ public class NixasoftPayoutStatusService {
 
     void checkByReference(String merchantRefId) {
         PayoutTransaction txn = payouts.findByMerchantRefId(merchantRefId).orElse(null);
-        if (txn == null || txn.getVendorId() == null || txn.getVendorId() != vendorId
-                || txn.getStatus() != PayoutTransaction.PayoutStatus.PENDING) {
+        if (txn == null || txn.getVendorId() == null || txn.getVendorId() != vendorId) {
+            return;
+        }
+        client.recordCallback(vendorId, merchantRefId);
+        if (txn.getStatus() != PayoutTransaction.PayoutStatus.PENDING) {
             return;
         }
         check(txn);
