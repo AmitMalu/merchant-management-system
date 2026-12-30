@@ -1,8 +1,10 @@
 package com.project2.ism.Controller;
 
 
+import com.project2.ism.Service.AdminServices.AdminPermissionCheck;
 import com.project2.ism.Service.WalletAdjustmentService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -12,11 +14,29 @@ import java.math.BigDecimal;
 @RequestMapping("/wallet-adjustment")
 public class WalletAdjustmentController {
 
+    static final String PERMISSION = "Wallet Adjustment";
+
     @Autowired
     private WalletAdjustmentService walletAdjustmentService;
 
+    @Autowired
+    private AdminPermissionCheck permissions;
+
+    /** The SuperAdmin, or an Admin who was given "Wallet Adjustment". */
+    private boolean allowed() {
+        return permissions.allows(PERMISSION);
+    }
+
+    private static ResponseEntity<?> refused() {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new MessageResponse("You do not have the " + PERMISSION + " permission."));
+    }
+
     @PostMapping("/franchise")
     public ResponseEntity<?> adjustFranchiseWallet(@RequestBody WalletAdjustmentRequest request) {
+        if (!allowed()) {
+            return refused();
+        }
         try {
             walletAdjustmentService.adjustFranchiseWallet(
                     request.getCustomerId(),
@@ -32,6 +52,9 @@ public class WalletAdjustmentController {
 
     @PostMapping("/merchant")
     public ResponseEntity<?> adjustMerchantWallet(@RequestBody WalletAdjustmentRequest request) {
+        if (!allowed()) {
+            return refused();
+        }
         try {
             walletAdjustmentService.adjustMerchantWallet(
                     request.getCustomerId(),
@@ -47,6 +70,9 @@ public class WalletAdjustmentController {
 
     @GetMapping("/franchise/{franchiseId}")
     public ResponseEntity<?> getFranchiseWalletBalance(@PathVariable Long franchiseId) {
+        if (!allowed()) {
+            return refused();
+        }
         try {
             BigDecimal balance = walletAdjustmentService.getFranchiseWalletBalance(franchiseId);
             return ResponseEntity.ok().body(new WalletBalanceResponse(franchiseId, balance));
@@ -57,6 +83,9 @@ public class WalletAdjustmentController {
 
     @GetMapping("/merchant/{merchantId}")
     public ResponseEntity<?> getMerchantWalletBalance(@PathVariable Long merchantId) {
+        if (!allowed()) {
+            return refused();
+        }
         try {
             BigDecimal balance = walletAdjustmentService.getMerchantWalletBalance(merchantId);
             return ResponseEntity.ok().body(new WalletBalanceResponse(merchantId, balance));
