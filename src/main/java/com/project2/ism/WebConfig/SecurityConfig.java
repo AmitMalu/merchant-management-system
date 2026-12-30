@@ -127,6 +127,14 @@ public class SecurityConfig {
                         .requestMatchers("/prefund", "/prefund/**")
                         .hasAnyRole("ADMIN", "SUPER_ADMIN")
 
+                        // Invoices: admins only here; the "Invoice Management" permission is checked again in
+                        // InvoiceCallerResolver.
+                        .requestMatchers("/admin/invoices", "/admin/invoices/**")
+                        .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                        // A merchant or franchise reads its own issued invoices (who they are comes from the login).
+                        .requestMatchers("/invoices/my", "/invoices/my/**")
+                        .hasAnyRole("MERCHANT", "FRANCHISE")
+
                         .requestMatchers("/franchise-wallet/**")
                         .hasRole("FRANCHISE")
 

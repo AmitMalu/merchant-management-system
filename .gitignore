@@ -31,3 +31,7 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Private uploaded files (local runs) ###
+chargeback-files/
+tds-certificates/
