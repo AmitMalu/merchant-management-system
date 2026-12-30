@@ -116,6 +116,25 @@ public class SecurityConfig {
                         .requestMatchers("/chargebacks/my", "/chargebacks/my/**")
                         .hasRole("MERCHANT")
 
+                        // Credits or debits any merchant or franchise wallet: admins only. This used to fall through
+                        // to "any logged-in user". The "Wallet Adjustment" permission is checked in the controller.
+                        .requestMatchers("/wallet-adjustment", "/wallet-adjustment/**")
+                        .hasAnyRole("ADMIN", "SUPER_ADMIN")
+
+                        // Prefund requests: a merchant or franchise may only raise one. Reading them and approving one
+                        // (which credits the wallet) are for admins; the permission is checked in the controller.
+                        .requestMatchers("/prefund/request").authenticated()
+                        .requestMatchers("/prefund", "/prefund/**")
+                        .hasAnyRole("ADMIN", "SUPER_ADMIN")
+
+                        // Invoices: admins only here; the "Invoice Management" permission is checked again in
+                        // InvoiceCallerResolver.
+                        .requestMatchers("/admin/invoices", "/admin/invoices/**")
+                        .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                        // A merchant or franchise reads its own issued invoices (who they are comes from the login).
+                        .requestMatchers("/invoices/my", "/invoices/my/**")
+                        .hasAnyRole("MERCHANT", "FRANCHISE")
+
                         .requestMatchers("/franchise-wallet/**")
                         .hasRole("FRANCHISE")
 

@@ -325,6 +325,8 @@ public class PermissionService {
             {"Chargebacks", "Chargeback cases raised by banks against merchants", new String[][]{
                     {"Chargeback Management", "Open and handle chargeback cases, ask merchants for details, write to the bank"},
                     {"Chargeback Resolve", "Settle or reject a chargeback case (moves money) and cancel a case"}}},
+            {"Invoices & Tax", "GST invoices for merchants and franchises", new String[][]{
+                    {"Invoice Management", "Create and issue invoices, and fill in the company details"}}},
             {"Support Tickets", "View and resolve support tickets raised by merchants and franchises", new String[][]{}},
             {"Reports", "Reports", new String[][]{}},
     };

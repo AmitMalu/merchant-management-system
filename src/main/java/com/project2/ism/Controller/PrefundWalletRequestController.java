@@ -1,5 +1,8 @@
 package com.project2.ism.Controller;
 
+import com.project2.ism.Service.AdminServices.AdminPermissionCheck;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import com.project2.ism.DTO.PrefundWalletRequestDTO;
 import com.project2.ism.Enum.RequestStatus;
 import com.project2.ism.Enum.RequestedType;
@@ -17,10 +20,22 @@ import java.time.LocalDate;
 @RequestMapping("/prefund")
 public class PrefundWalletRequestController {
 
-    private final PrefundWalletRequestService prefundWalletRequestService;
+    static final String PERMISSION = "Prefund Authorization";
 
-    public PrefundWalletRequestController(PrefundWalletRequestService prefundWalletRequestService) {
+    private final PrefundWalletRequestService prefundWalletRequestService;
+    private final AdminPermissionCheck permissions;
+
+    public PrefundWalletRequestController(PrefundWalletRequestService prefundWalletRequestService,
+                                          AdminPermissionCheck permissions) {
         this.prefundWalletRequestService = prefundWalletRequestService;
+        this.permissions = permissions;
+    }
+
+    /** Reading the requests and approving them is for whoever holds the permission; approving credits a wallet. */
+    private void requirePermission() {
+        if (!permissions.allows(PERMISSION)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have the " + PERMISSION + " permission.");
+        }
     }
 
     @PostMapping(
@@ -45,6 +60,7 @@ public class PrefundWalletRequestController {
             @RequestParam int page,
             @RequestParam int size
     ) {
+        requirePermission();
 
         RequestStatus requestStatus = null;
         RequestedType reqType = null;
@@ -74,6 +90,7 @@ public class PrefundWalletRequestController {
     // Get by id
     @GetMapping("/{id}")
     public PrefundWalletRequest getById(@PathVariable Long id) {
+        requirePermission();
         return prefundWalletRequestService.getById(id);
     }
 
@@ -82,6 +99,7 @@ public class PrefundWalletRequestController {
             @PathVariable Long id,
             @RequestParam RequestStatus action
     ) {
+        requirePermission();
         prefundWalletRequestService.processPrefundAction(id, action);
         return ResponseEntity.ok("Prefund request " + action + " successfully");
     }
